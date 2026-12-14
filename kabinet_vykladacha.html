@@ -788,6 +788,7 @@
       const existing = ensureDayPlan(dateStr);
       for (const other of existing) {
         if (excludeId && other.id === excludeId) continue;
+        if (other.rescheduledTo) continue;
         const oStart = timeToMinutes(other.time);
         if (oStart === null) continue;
         const oEnd = oStart + Math.round((parseFloat(other.hours) || 0) * 60);
@@ -831,22 +832,38 @@
       for (let d = 1; d <= maxD; d++) {
         const dateStr = formatDateStr(year, mIdx, d);
         const items = ensureDayPlan(dateStr).slice().sort((a, b) => (a.time || '').localeCompare(b.time || ''));
-        totalLessons += items.length;
-        items.forEach(it => { totalHours += (parseFloat(it.hours) || 0); });
+        items.forEach(it => {
+          if (!it.rescheduledTo) {
+            totalLessons += 1;
+            totalHours += (parseFloat(it.hours) || 0);
+          }
+        });
 
         const isToday = dateStr === todayStr;
         const borderCls = isToday ? 'border-brand-600 ring-2 ring-brand-400/40 bg-brand-50/40' : 'border-brand-200/80 bg-white hover:border-brand-400 hover:bg-brand-50/30';
 
         const badgesHtml = items.slice(0, 3).map(it => {
-          const pillCls = it.done
-            ? 'bg-emerald-100 text-emerald-800'
-            : it.movedFrom
-            ? 'bg-amber-100 text-amber-800'
-            : 'bg-brand-100 text-brand-900';
           const shortName = (it.studentName || '').split(' ')[0] || 'Урок';
           const endT = calcEndTime(it.time, it.hours);
           const timeRange = it.time ? `${it.time}–${endT}` : '';
-          return `<div class="text-[10px] leading-tight px-1.5 py-0.5 rounded truncate ${pillCls}" title="${escapeHtml(timeRange + ' ' + (it.studentName || '') + ' (' + it.hours + ' год)')}">${escapeHtml(timeRange)} ${escapeHtml(shortName)}</div>`;
+          let pillCls = 'bg-brand-100 text-brand-900';
+          let label = `${timeRange} ${shortName}`;
+          let title = `${timeRange} ${it.studentName || ''} (${it.hours} год)`;
+
+          if (it.rescheduledTo) {
+            pillCls = 'bg-rose-100 text-rose-800 border border-rose-300 line-through';
+            label = `Перенесено · ${shortName}`;
+            title = `Перенесено на ${it.rescheduledTo}: ${title}`;
+          } else if (it.movedFrom) {
+            pillCls = it.done
+              ? 'bg-emerald-100 text-emerald-800 border border-rose-400'
+              : 'bg-rose-100 text-rose-800 border border-rose-300 font-semibold';
+            label = `Перенесено · ${timeRange} ${shortName}`;
+            title = `Перенесено з ${it.movedFrom}: ${title}`;
+          } else if (it.done) {
+            pillCls = 'bg-emerald-100 text-emerald-800';
+          }
+          return `<div class="text-[10px] leading-tight px-1.5 py-0.5 rounded truncate ${pillCls}" title="${escapeHtml(title)}">${escapeHtml(label)}</div>`;
         }).join('');
 
         const moreHtml = items.length > 3 ? `<div class="text-[10px] text-brand-700 font-semibold">+ ще ${items.length - 3}</div>` : '';
@@ -893,26 +910,34 @@
         container.innerHTML = '<div class="text-xs text-slate-400 text-center py-2">На цю дату уроків ще немає.</div>';
         return;
       }
-      container.innerHTML = items.map(it => `
-        <div class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl border border-brand-200 bg-brand-50/40">
+      container.innerHTML = items.map(it => {
+        const isMoved = Boolean(it.movedFrom || it.rescheduledTo);
+        const cardCls = isMoved ? 'border-rose-300 bg-rose-50/70' : 'border-brand-200 bg-brand-50/40';
+        const strikeCls = it.rescheduledTo ? 'line-through text-rose-700' : '';
+        return `
+        <div class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl border ${cardCls}">
           <div class="min-w-0 flex-1">
             <div class="flex items-center gap-1.5 flex-wrap">
-              <span class="text-xs font-bold text-brand-900 tabular-nums">${escapeHtml(it.time || '')}–${escapeHtml(calcEndTime(it.time, it.hours))}</span>
-              <span class="text-xs font-semibold text-brand-800">${escapeHtml(it.studentName || '')}</span>
+              <span class="text-xs font-bold text-brand-900 tabular-nums ${strikeCls}">${escapeHtml(it.time || '')}–${escapeHtml(calcEndTime(it.time, it.hours))}</span>
+              <span class="text-xs font-semibold text-brand-800 ${strikeCls}">${escapeHtml(it.studentName || '')}</span>
               <span class="text-[11px] text-slate-500">(${fmtNum(parseFloat(it.hours) || 0)} год)</span>
-              ${it.movedFrom ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-semibold">Перенесено з ${escapeHtml(it.movedFrom)}</span>` : ''}
+              ${it.rescheduledTo ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 border border-rose-300 font-semibold">Перенесено на ${escapeHtml(it.rescheduledTo)}</span>` : ''}
+              ${it.movedFrom ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 border border-rose-300 font-semibold">Перенесено з ${escapeHtml(it.movedFrom)}</span>` : ''}
             </div>
             ${it.topic ? `<div class="text-[11px] text-slate-600 mt-0.5">${escapeHtml(it.topic)}</div>` : ''}
           </div>
           <div class="flex items-center gap-1 shrink-0">
-            <button type="button" data-action="sync-plan-timesheet" data-id="${it.id}" class="px-2 py-1 rounded text-[11px] font-semibold cursor-pointer ${it.done ? 'bg-emerald-100 text-emerald-800' : 'bg-emerald-600 hover:bg-emerald-500 text-white'}" title="Зарахувати години в Табель (1–31)">
-              ${it.done ? '✓ В табелі' : 'В табель'}
-            </button>
-            <button type="button" data-action="edit-plan" data-id="${it.id}" class="px-2 py-1 rounded bg-brand-100 hover:bg-brand-200 text-brand-900 text-[11px] font-semibold cursor-pointer">Ред.</button>
+            ${it.rescheduledTo ? '' : `
+              <button type="button" data-action="sync-plan-timesheet" data-id="${it.id}" class="px-2 py-1 rounded text-[11px] font-semibold cursor-pointer ${it.done ? 'bg-emerald-100 text-emerald-800' : 'bg-emerald-600 hover:bg-emerald-500 text-white'}" title="Зарахувати години в Табель (1–31)">
+                ${it.done ? '✓ В табелі' : 'В табель'}
+              </button>
+              <button type="button" data-action="edit-plan" data-id="${it.id}" class="px-2 py-1 rounded bg-brand-100 hover:bg-brand-200 text-brand-900 text-[11px] font-semibold cursor-pointer">Ред.</button>
+            `}
             <button type="button" data-action="delete-plan" data-id="${it.id}" class="px-2 py-1 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-semibold cursor-pointer">×</button>
           </div>
         </div>
-      `).join('');
+      `;
+      }).join('');
     }
 
     function openPlanModalForDate(dateStr) {
@@ -1275,11 +1300,23 @@
             return;
           }
           if (editId) {
-            session.dailyPlans[activePlanDate] = ensureDayPlan(activePlanDate).filter(it => it.id !== editId);
+            const origList = ensureDayPlan(activePlanDate);
+            const origIdx = origList.findIndex(it => it.id === editId);
+            if (origIdx !== -1) {
+              const wasDone = origList[origIdx].done;
+              origList[origIdx] = {
+                ...origList[origIdx],
+                done: false,
+                rescheduledTo: targetDate
+              };
+              if (wasDone) {
+                recomputeTimesheetDayFromPlan(activePlanDate, origList[origIdx].studentId, origList[origIdx].studentName, origList[origIdx].subject);
+              }
+            }
           }
           const targetList = ensureDayPlan(targetDate);
           targetList.push({
-            id: editId || uid('plan'),
+            id: uid('plan'),
             done: false,
             movedFrom: activePlanDate,
             studentId: basePayload.studentId,
