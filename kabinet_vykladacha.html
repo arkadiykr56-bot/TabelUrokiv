@@ -1,0 +1,1413 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Кабінет викладача — Табель уроків</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            brand: {
+              950: '#1A0836',
+              900: '#2E1065',
+              800: '#3B0764',
+              700: '#4C1D95',
+              600: '#6D28D9',
+              500: '#7C3AED',
+              400: '#A78BFA',
+              200: '#DDD6FE',
+              100: '#EDE9FE',
+              50: '#F5F3FF'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body { font-family: 'Inter', system-ui, sans-serif; background-color: #F3EFFA; color: #1A0836; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .day-input {
+      width: 100%;
+      height: 26px;
+      text-align: center;
+      font-size: 11px;
+      padding: 0 1px;
+      border: 1px solid #DDD6FE;
+      border-radius: 4px;
+      background: #FFFFFF;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .day-input:focus {
+      outline: none;
+      border-color: #6D28D9;
+      box-shadow: 0 0 0 2px rgba(109, 40, 217, 0.25);
+    }
+    .day-input.invalid {
+      border-color: #DC2626;
+      background-color: #FEF2F2;
+    }
+    .day-disabled {
+      background-color: #E7E0F5 !important;
+      color: #94A3B8;
+      cursor: not-allowed;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Toast Banner -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- LOGIN SCREEN -->
+  <div id="loginScreen" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-[#1E0B3B] via-[#2E1065] to-[#17072E]">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-5 border border-brand-200">
+      <div class="flex items-center gap-3">
+        <div class="w-12 h-12 rounded-full bg-gradient-to-br from-brand-500 to-brand-800 text-white font-bold text-base flex items-center justify-center shrink-0">
+          КВ
+        </div>
+        <div>
+          <h1 class="text-lg font-bold text-brand-900">Кабінет викладача</h1>
+          <p class="text-xs text-slate-500">Вхід для заповнення фактичних уроків</p>
+        </div>
+      </div>
+
+      <form id="loginForm" class="space-y-3.5">
+        <div>
+          <label for="apiUrlInput" class="block text-xs font-semibold text-slate-700 mb-1">Посилання на базу (Google Apps Script URL) *</label>
+          <div class="flex gap-1.5">
+            <input id="apiUrlInput" type="url" required placeholder="https://script.google.com/macros/s/.../exec" class="flex-1 rounded-lg border border-brand-200 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-brand-600" />
+            <button id="loadTeachersBtn" type="button" class="px-2.5 py-2 rounded-lg bg-brand-100 hover:bg-brand-200 text-brand-900 text-xs font-semibold shrink-0 cursor-pointer" title="Завантажити список викладачів із бази">
+              Оновити
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <label for="teacherSelectDropdown" class="block text-xs font-semibold text-slate-700 mb-1">Оберіть себе зі списку (або введіть нижче)</label>
+          <select id="teacherSelectDropdown" class="w-full rounded-lg border border-brand-200 bg-white px-3 py-2 text-sm font-semibold text-brand-900 focus:outline-none focus:ring-2 focus:ring-brand-600 mb-2">
+            <option value="">— Натисніть «Оновити» вище для списку —</option>
+          </select>
+          <label for="teacherNameInput" class="block text-xs font-semibold text-slate-700 mb-1">Ваше ПІБ *</label>
+          <input id="teacherNameInput" type="text" list="teacherListDatalist" required placeholder="Наприклад: Стеха С.О" class="w-full rounded-lg border border-brand-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-600" />
+          <datalist id="teacherListDatalist"></datalist>
+        </div>
+
+        <div>
+          <label for="teacherPinInput" class="block text-xs font-semibold text-slate-700 mb-1">PIN-код (якщо встановлено керівником)</label>
+          <input id="teacherPinInput" type="password" placeholder="Введіть PIN-код" class="w-full rounded-lg border border-brand-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-600" />
+        </div>
+
+        <button id="loginSubmitBtn" type="submit" class="w-full py-2.5 rounded-xl bg-brand-800 hover:bg-brand-700 text-white text-sm font-semibold shadow-sm transition cursor-pointer">
+          Увійти в кабінет
+        </button>
+      </form>
+
+      <p class="text-[11px] text-slate-400 text-center">
+        Ви бачите лише своїх учнів та свою ставку. Після заповнення годин натискайте «Зберегти в загальну базу».
+      </p>
+    </div>
+  </div>
+
+  <!-- MAIN WORKSPACE (HIDDEN UNTIL LOGIN) -->
+  <div id="appWorkspace" class="hidden min-h-screen flex flex-col md:flex-row">
+    <!-- Left Sidebar (Dark Purple) -->
+    <aside class="w-full md:w-56 shrink-0 bg-gradient-to-b from-[#1E0B3B] via-[#2A1052] to-[#17072E] border-b md:border-b-0 md:border-r border-[#3F1E78] text-white flex flex-col justify-between">
+      <div class="p-3.5 space-y-4">
+        <div class="bg-[#321563]/85 rounded-2xl p-3 border border-[#4E288F] shadow-sm">
+          <div class="flex items-center gap-2.5">
+            <div id="teacherAvatarInitials" class="w-10 h-10 rounded-full bg-gradient-to-br from-brand-500 to-brand-700 text-white font-bold text-sm flex items-center justify-center shrink-0 ring-2 ring-purple-300/40">
+              ВК
+            </div>
+            <div class="min-w-0 flex-1">
+              <div id="sidebarTeacherName" class="text-sm font-bold text-white truncate">Викладач</div>
+              <div class="text-[11px] text-purple-200/80 truncate">Кабінет викладача</div>
+            </div>
+          </div>
+        </div>
+
+        <nav class="flex md:flex-col gap-1.5 overflow-x-auto md:overflow-visible" aria-label="Меню викладача">
+          <button type="button" data-tab="timesheet" class="tab-btn text-left px-3 py-2.5 text-sm font-semibold rounded-xl transition whitespace-nowrap bg-brand-600 text-white shadow-sm cursor-pointer">
+            Табель (1–31)
+          </button>
+          <button type="button" data-tab="plan" class="tab-btn text-left px-3 py-2.5 text-sm font-semibold rounded-xl transition whitespace-nowrap text-purple-100/85 hover:bg-[#3A196F] hover:text-white cursor-pointer">
+            План на місяць
+          </button>
+          <button type="button" data-tab="summary" class="tab-btn text-left px-3 py-2.5 text-sm font-semibold rounded-xl transition whitespace-nowrap text-purple-100/85 hover:bg-[#3A196F] hover:text-white cursor-pointer">
+            Мої підсумки
+          </button>
+        </nav>
+      </div>
+
+      <div class="p-3.5 border-t border-[#3F1E78] space-y-2.5 bg-[#150629]/80">
+        <div class="flex items-center justify-between gap-2">
+          <label for="yearSelect" class="text-xs font-semibold text-purple-200">Рік:</label>
+          <select id="yearSelect" class="bg-[#2B1255] text-white text-xs font-bold rounded-lg px-2.5 py-1.5 border border-[#4E288F] focus:outline-none focus:ring-2 focus:ring-brand-400">
+            <option value="2025">2025</option>
+            <option value="2026" selected>2026</option>
+            <option value="2027">2027</option>
+          </select>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <button id="refreshFromCloudBtn" type="button" class="inline-flex items-center justify-center bg-brand-600 hover:bg-brand-500 text-white text-xs font-semibold px-2 py-2 rounded-lg shadow-xs transition cursor-pointer">
+            Оновити
+          </button>
+          <button id="logoutBtn" type="button" class="inline-flex items-center justify-center bg-[#2B1255] hover:bg-rose-900/70 text-purple-100 hover:text-white text-xs font-semibold px-2 py-2 rounded-lg border border-[#4E288F] transition cursor-pointer">
+            Вийти
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="flex-1 min-w-0 px-3 sm:px-5 py-4 space-y-4">
+      <!-- TAB 1: TIMESHEET -->
+      <section id="tab-timesheet" class="tab-panel space-y-3">
+        <div class="bg-white rounded-xl p-3.5 shadow-xs border border-brand-200 flex flex-wrap items-center justify-between gap-2.5">
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="prevMonthBtn" type="button" class="px-2.5 py-1.5 rounded-lg border border-brand-200 text-brand-800 hover:bg-brand-50 text-xs font-semibold cursor-pointer">←</button>
+            <select id="monthSelect" class="rounded-lg border border-brand-200 bg-white px-2.5 py-1.5 text-sm font-bold text-brand-900 focus:outline-none focus:ring-2 focus:ring-brand-600"></select>
+            <button id="nextMonthBtn" type="button" class="px-2.5 py-1.5 rounded-lg border border-brand-200 text-brand-800 hover:bg-brand-50 text-xs font-semibold cursor-pointer">→</button>
+            <span id="monthDaysBadge" class="text-xs font-medium bg-brand-100 text-brand-800 px-2.5 py-1 rounded-full">31 дн.</span>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="addAllMyStudentsBtn" type="button" class="px-3 py-1.5 rounded-lg bg-brand-100 hover:bg-brand-200 text-brand-900 text-xs font-semibold transition cursor-pointer">
+              + Додати моїх учнів
+            </button>
+            <button id="addRowBtn" type="button" class="px-3 py-1.5 rounded-lg border border-brand-200 bg-white hover:bg-brand-50 text-brand-900 text-xs font-semibold transition cursor-pointer">
+              + Рядок
+            </button>
+            <button id="saveCloudBtn" type="button" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold shadow-xs transition cursor-pointer">
+              Зберегти в загальну базу
+            </button>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 px-1">
+          <span>Проставляйте кількість годин (<strong>0–24</strong>, напр. <code>1</code> або <code>1.5</code>) і натискайте <strong>«Зберегти в загальну базу»</strong>.</span>
+          <span id="monthSummaryPill" class="font-semibold text-brand-800">Разом: 0 год · Нараховано: 0 грн</span>
+        </div>
+
+        <div class="bg-white rounded-xl shadow-xs border border-brand-200 overflow-hidden">
+          <div class="overflow-x-auto lg:overflow-x-visible">
+            <table class="w-full min-w-[920px] lg:min-w-0 table-fixed text-xs border-collapse">
+              <thead id="timesheetHead" class="bg-brand-800 text-white"></thead>
+              <tbody id="timesheetBody" class="divide-y divide-brand-100 bg-white"></tbody>
+              <tfoot id="timesheetFoot" class="bg-brand-100 font-bold text-brand-900 border-t-2 border-brand-800"></tfoot>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: MONTHLY LESSON PLAN -->
+      <section id="tab-plan" class="tab-panel hidden space-y-3">
+        <div class="bg-white rounded-xl p-3.5 shadow-xs border border-brand-200 flex flex-wrap items-center justify-between gap-2.5">
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="prevPlanMonthBtn" type="button" class="px-2.5 py-1.5 rounded-lg border border-brand-200 text-brand-800 hover:bg-brand-50 text-xs font-semibold cursor-pointer">←</button>
+            <select id="planMonthSelect" class="rounded-lg border border-brand-200 bg-white px-2.5 py-1.5 text-sm font-bold text-brand-900 focus:outline-none focus:ring-2 focus:ring-brand-600"></select>
+            <button id="nextPlanMonthBtn" type="button" class="px-2.5 py-1.5 rounded-lg border border-brand-200 text-brand-800 hover:bg-brand-50 text-xs font-semibold cursor-pointer">→</button>
+            <span class="text-xs text-slate-500 ml-1">Натисніть на будь-яку дату, щоб додати або перенести урок</span>
+          </div>
+          <span id="planSummaryPill" class="text-xs font-semibold text-brand-800">Заплановано за місяць: 0 ур. (0 год)</span>
+        </div>
+
+        <div class="bg-white rounded-xl p-3 shadow-xs border border-brand-200">
+          <div class="grid grid-cols-7 gap-1.5 mb-1.5 text-center text-[11px] font-bold text-brand-900">
+            <div class="py-1 bg-brand-100 rounded-md">Пн</div>
+            <div class="py-1 bg-brand-100 rounded-md">Вт</div>
+            <div class="py-1 bg-brand-100 rounded-md">Ср</div>
+            <div class="py-1 bg-brand-100 rounded-md">Чт</div>
+            <div class="py-1 bg-brand-100 rounded-md">Пт</div>
+            <div class="py-1 bg-brand-100/70 rounded-md text-brand-700">Сб</div>
+            <div class="py-1 bg-brand-100/70 rounded-md text-brand-700">Нд</div>
+          </div>
+          <div id="planCalendarGrid" class="grid grid-cols-7 gap-1.5"></div>
+        </div>
+      </section>
+
+      <!-- TAB 3: TEACHER SUMMARY -->
+      <section id="tab-summary" class="tab-panel hidden space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="bg-white rounded-xl p-4 shadow-xs border border-brand-200">
+            <div class="text-xs font-medium text-slate-500">Мої активні учні</div>
+            <div id="kpiMyStudents" class="text-2xl font-bold text-brand-800 mt-1 tabular-nums">0</div>
+          </div>
+          <div class="bg-white rounded-xl p-4 shadow-xs border border-brand-200">
+            <div class="text-xs font-medium text-slate-500">Проведено годин за рік</div>
+            <div id="kpiMyHours" class="text-2xl font-bold text-brand-800 mt-1 tabular-nums">0</div>
+          </div>
+          <div class="bg-white rounded-xl p-4 shadow-xs border border-brand-200">
+            <div class="text-xs font-medium text-slate-500">Нараховано за рік</div>
+            <div id="kpiMyEarnings" class="text-2xl font-bold text-emerald-700 mt-1 tabular-nums">0 грн</div>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-xl p-4 shadow-xs border border-brand-200 space-y-3">
+          <h2 class="text-base font-bold text-brand-900">Зведена по моїх учнях</h2>
+          <div class="overflow-x-auto rounded-lg border border-brand-200">
+            <table class="min-w-full text-xs sm:text-sm border-collapse">
+              <thead id="summaryHead" class="bg-brand-800 text-white"></thead>
+              <tbody id="summaryBody" class="divide-y divide-brand-100 bg-white"></tbody>
+              <tfoot id="summaryFoot" class="bg-brand-100 font-bold text-brand-900 border-t-2 border-brand-800"></tfoot>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Monthly Plan Day Modal -->
+  <div id="planModal" class="fixed inset-0 z-50 hidden bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-lg w-full p-5 space-y-4 border border-brand-200 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <h3 id="planModalTitle" class="text-base font-bold text-brand-900">План уроків на дату</h3>
+        <button id="closePlanModalBtn" type="button" class="text-slate-400 hover:text-slate-700 text-xl leading-none">&times;</button>
+      </div>
+
+      <div id="planDayLessonsList" class="space-y-2"></div>
+
+      <form id="planForm" class="space-y-3 pt-3 border-t border-brand-100">
+        <input type="hidden" id="editPlanId" />
+        <div class="text-xs font-bold text-brand-900" id="planFormHeading">Додати новий урок</div>
+        <div class="grid grid-cols-3 gap-2.5">
+          <div>
+            <label for="planTimeInput" class="block text-xs font-semibold text-slate-700 mb-1">Початок *</label>
+            <input id="planTimeInput" type="time" required class="w-full rounded-lg border border-brand-200 px-2.5 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-600" value="15:00" />
+          </div>
+          <div>
+            <label for="planHoursInput" class="block text-xs font-semibold text-slate-700 mb-1">Тривалість, год *</label>
+            <input id="planHoursInput" type="number" step="0.5" min="0.5" max="12" required class="w-full rounded-lg border border-brand-200 px-2.5 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-600" value="1" />
+          </div>
+          <div>
+            <span class="block text-xs font-semibold text-slate-700 mb-1">Завершення</span>
+            <div id="planEndTimePreview" class="w-full rounded-lg border border-brand-100 bg-brand-50 px-2.5 py-1.5 text-sm font-bold text-brand-900 tabular-nums text-center">16:00</div>
+          </div>
+        </div>
+        <div id="planConflictAlert" class="hidden rounded-lg bg-rose-50 border border-rose-200 px-3 py-2 text-xs font-medium text-rose-700"></div>
+        <div>
+          <label for="planStudentSelect" class="block text-xs font-semibold text-slate-700 mb-1">Учень *</label>
+          <select id="planStudentSelect" required class="w-full rounded-lg border border-brand-200 px-3 py-1.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-600"></select>
+        </div>
+        <div>
+          <label for="planTopicInput" class="block text-xs font-semibold text-slate-700 mb-1">Тема / Примітка</label>
+          <input id="planTopicInput" type="text" class="w-full rounded-lg border border-brand-200 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-600" placeholder="Наприклад: Тест НМТ, пунктуація" />
+        </div>
+
+        <div class="bg-brand-50/80 rounded-xl p-3 border border-brand-200 space-y-2.5">
+          <label class="flex items-center gap-2 text-xs font-bold text-brand-900 cursor-pointer">
+            <input id="planRescheduleCheck" type="checkbox" class="rounded border-brand-300 text-brand-700 focus:ring-brand-600" />
+            <span>Перенесений урок (автоматично перенести на іншу дату)</span>
+          </label>
+          <div id="planRescheduleFields" class="hidden grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
+            <div>
+              <label for="rescheduleDateInput" class="block text-[11px] font-semibold text-slate-700 mb-0.5">Нова дата *</label>
+              <input id="rescheduleDateInput" type="date" class="w-full rounded-lg border border-brand-200 bg-white px-2 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-brand-600" />
+            </div>
+            <div>
+              <label for="rescheduleTimeInput" class="block text-[11px] font-semibold text-slate-700 mb-0.5">Початок *</label>
+              <input id="rescheduleTimeInput" type="time" class="w-full rounded-lg border border-brand-200 bg-white px-2 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-brand-600" />
+            </div>
+            <div>
+              <label for="rescheduleHoursInput" class="block text-[11px] font-semibold text-slate-700 mb-0.5">Тривалість *</label>
+              <input id="rescheduleHoursInput" type="number" step="0.5" min="0.5" max="12" class="w-full rounded-lg border border-brand-200 bg-white px-2 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-brand-600" />
+            </div>
+            <div>
+              <span class="block text-[11px] font-semibold text-slate-700 mb-0.5">Завершення</span>
+              <div id="rescheduleEndTimePreview" class="w-full rounded-lg border border-brand-100 bg-white px-2 py-1 text-xs font-bold text-brand-900 tabular-nums text-center">16:00</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-1">
+          <button id="resetPlanFormBtn" type="button" class="hidden px-3 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700">Новий урок</button>
+          <button id="cancelPlanModalBtn" type="button" class="px-4 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700">Закрити</button>
+          <button type="submit" class="px-4 py-2 rounded-lg bg-brand-800 hover:bg-brand-700 text-white text-xs font-semibold">Зберегти</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'kabinet_vykladacha_v1';
+
+    const MONTHS = [
+      { id: 0, code: '01', name: 'Січень', short: 'Січ' },
+      { id: 1, code: '02', name: 'Лютий', short: 'Лют' },
+      { id: 2, code: '03', name: 'Березень', short: 'Бер' },
+      { id: 3, code: '04', name: 'Квітень', short: 'Кві' },
+      { id: 4, code: '05', name: 'Травень', short: 'Тра' },
+      { id: 5, code: '06', name: 'Червень', short: 'Чер' },
+      { id: 6, code: '07', name: 'Липень', short: 'Лип' },
+      { id: 7, code: '08', name: 'Серпень', short: 'Сер' },
+      { id: 8, code: '09', name: 'Вересень', short: 'Вер' },
+      { id: 9, code: '10', name: 'Жовтень', short: 'Жов' },
+      { id: 10, code: '11', name: 'Листопад', short: 'Лис' },
+      { id: 11, code: '12', name: 'Грудень', short: 'Гру' }
+    ];
+
+    let session = {
+      apiUrl: '',
+      teacher: '',
+      pin: '',
+      year: 2026,
+      activeMonth: new Date().getMonth(),
+      activeTab: 'timesheet',
+      students: [],
+      timesheets: {},
+      dirtyMonths: {},
+      dailyPlans: {}
+    };
+    let activePlanDate = new Date().toISOString().slice(0, 10);
+
+    function getPlansStorageKey() {
+      const safe = (session.teacher || 'default').trim().replace(/[^a-zA-Z0-9а-яА-ЯіїєґІЇЄҐ]+/g, '_');
+      return 'kabinet_vykladacha_plans_v1_' + safe;
+    }
+
+    function loadTeacherPlans() {
+      try {
+        const raw = localStorage.getItem(getPlansStorageKey());
+        session.dailyPlans = raw ? (JSON.parse(raw) || {}) : {};
+      } catch (e) {
+        session.dailyPlans = {};
+      }
+    }
+
+    function saveTeacherPlans() {
+      try {
+        localStorage.setItem(getPlansStorageKey(), JSON.stringify(session.dailyPlans || {}));
+      } catch (e) {}
+    }
+
+    function loadSavedAuth() {
+      try {
+        const urlParams = new URLSearchParams(window.location.search);
+        const paramApi = urlParams.get('api');
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          session.apiUrl = paramApi || parsed.apiUrl || '';
+          session.teacher = parsed.teacher || '';
+          session.pin = parsed.pin || '';
+        } else if (paramApi) {
+          session.apiUrl = paramApi;
+        }
+      } catch (e) {}
+      document.getElementById('apiUrlInput').value = session.apiUrl;
+      document.getElementById('teacherNameInput').value = session.teacher;
+      document.getElementById('teacherPinInput').value = session.pin;
+    }
+
+    function saveAuth() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          apiUrl: session.apiUrl,
+          teacher: session.teacher,
+          pin: session.pin
+        }));
+      } catch (e) {}
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      const colors = type === 'error'
+        ? 'bg-rose-600 text-white'
+        : type === 'success'
+        ? 'bg-emerald-600 text-white'
+        : 'bg-brand-800 text-white';
+      el.className = `${colors} px-4 py-2.5 rounded-xl shadow-lg text-xs sm:text-sm font-medium pointer-events-auto transition-opacity duration-300`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        setTimeout(() => el.remove(), 300);
+      }, 2800);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function daysInMonth(year, monthIndex) {
+      return new Date(year, monthIndex + 1, 0).getDate();
+    }
+
+    function fmtNum(n) {
+      if (!n) return '0';
+      return Number.isInteger(n) ? String(n) : n.toFixed(1).replace(/\.0$/, '');
+    }
+
+    function fmtMoney(n) {
+      return Math.round(n).toLocaleString('uk-UA') + ' грн';
+    }
+
+    function uid(prefix) {
+      return prefix + '_' + Math.random().toString(36).slice(2, 9);
+    }
+
+    function getMonthKey(year, monthIndex) {
+      return `${year}-${monthIndex}`;
+    }
+
+    function ensureMonthRows(year, monthIndex) {
+      const key = getMonthKey(year, monthIndex);
+      if (!session.timesheets[key]) session.timesheets[key] = [];
+      return session.timesheets[key];
+    }
+
+    function getRowHours(row, maxDays) {
+      let sum = 0;
+      for (let d = 1; d <= maxDays; d++) {
+        const v = parseFloat(row.days[String(d)]);
+        if (!isNaN(v) && v > 0) sum += v;
+      }
+      return sum;
+    }
+
+    async function fetchTeacherList(silent = false) {
+      const apiUrl = document.getElementById('apiUrlInput').value.trim();
+      if (!apiUrl) {
+        if (!silent) showToast('Вставте посилання на Google Apps Script', 'error');
+        return;
+      }
+      try {
+        const res = await fetch(`${apiUrl}?action=getTeacherList`);
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || 'Помилка завантаження');
+        const list = data.teachers || [];
+        const dl = document.getElementById('teacherListDatalist');
+        dl.innerHTML = list.map(t => `<option value="${escapeHtml(t)}"></option>`).join('');
+        const sel = document.getElementById('teacherSelectDropdown');
+        if (sel) {
+          sel.innerHTML = '<option value="">— Оберіть викладача зі списку —</option>' +
+            list.map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join('');
+          const cur = document.getElementById('teacherNameInput').value.trim();
+          if (cur && list.includes(cur)) sel.value = cur;
+        }
+        if (!silent) showToast(`Знайдено викладачів: ${list.length}`, 'success');
+      } catch (err) {
+        if (!silent) showToast('Не вдалося завантажити список: ' + err.message, 'error');
+      }
+    }
+
+    async function loadTeacherWorkspace(apiUrl, teacher, pin) {
+      const url = `${apiUrl}?action=getTeacherData&teacher=${encodeURIComponent(teacher)}&pin=${encodeURIComponent(pin)}`;
+      const res = await fetch(url);
+      const data = await res.json();
+      if (!data.ok) {
+        throw new Error(data.error || 'Помилка авторизації');
+      }
+      session.apiUrl = apiUrl;
+      session.teacher = data.teacher;
+      session.pin = pin;
+      loadTeacherPlans();
+      session.students = data.students || [];
+      session.timesheets = data.timesheets || {};
+      session.dirtyMonths = {};
+      saveAuth();
+
+      document.getElementById('sidebarTeacherName').textContent = session.teacher;
+      const words = session.teacher.split(/\s+/).filter(Boolean);
+      const init = words.length >= 2 ? (words[0][0] + words[1][0]).toUpperCase() : session.teacher.slice(0, 2).toUpperCase();
+      document.getElementById('teacherAvatarInitials').textContent = init || 'ВК';
+
+      document.getElementById('loginScreen').classList.add('hidden');
+      document.getElementById('appWorkspace').classList.remove('hidden');
+      switchTab(session.activeTab);
+    }
+
+    async function saveCurrentMonthToCloud() {
+      const key = getMonthKey(session.year, session.activeMonth);
+      const rows = ensureMonthRows(session.year, session.activeMonth);
+      const btn = document.getElementById('saveCloudBtn');
+      const oldText = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = 'Збереження...';
+      try {
+        const res = await fetch(session.apiUrl, {
+          method: 'POST',
+          body: JSON.stringify({
+            action: 'saveTeacherMonth',
+            teacher: session.teacher,
+            pin: session.pin,
+            monthKey: key,
+            rows: rows
+          })
+        });
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || 'Помилка збереження');
+        delete session.dirtyMonths[key];
+        showToast('Уроки збережено в загальну базу!', 'success');
+      } catch (err) {
+        showToast('Помилка збереження: ' + err.message, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = oldText;
+      }
+    }
+
+    function switchTab(tabName) {
+      session.activeTab = tabName;
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+      document.getElementById('tab-' + tabName).classList.remove('hidden');
+
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const active = btn.dataset.tab === tabName;
+        btn.className = active
+          ? 'tab-btn text-left px-3 py-2.5 text-sm font-semibold rounded-xl transition whitespace-nowrap bg-brand-600 text-white shadow-sm cursor-pointer'
+          : 'tab-btn text-left px-3 py-2.5 text-sm font-semibold rounded-xl transition whitespace-nowrap text-purple-100/85 hover:bg-[#3A196F] hover:text-white cursor-pointer';
+      });
+
+      if (tabName === 'timesheet') renderTimesheet();
+      if (tabName === 'plan') renderDailyPlan();
+      if (tabName === 'summary') renderSummary();
+    }
+
+    function renderTimesheet() {
+      const year = session.year;
+      const mIdx = session.activeMonth;
+      const maxD = daysInMonth(year, mIdx);
+      const rows = ensureMonthRows(year, mIdx);
+
+      document.getElementById('monthSelect').value = String(mIdx);
+      document.getElementById('monthDaysBadge').textContent = `${maxD} дн.`;
+
+      let dayHeaders = '';
+      for (let d = 1; d <= 31; d++) {
+        const disabled = d > maxD;
+        dayHeaders += `<th class="px-0 py-2 text-center font-semibold text-[10px] ${disabled ? 'bg-brand-950/60 text-purple-300/50' : ''}">${d}</th>`;
+      }
+
+      document.getElementById('timesheetHead').innerHTML = `
+        <tr>
+          <th class="w-[140px] px-2 py-2 text-left font-semibold text-[11px]">Учень / Предмет</th>
+          <th class="w-[54px] px-1 py-2 text-center font-semibold text-[10px]">Ставка</th>
+          ${dayHeaders}
+          <th class="w-[38px] px-1 py-2 text-right font-semibold text-[10px]">Год</th>
+          <th class="w-[74px] px-1.5 py-2 text-right font-semibold text-[10px]">Сума</th>
+        </tr>
+      `;
+
+      const activeStudents = session.students.filter(s => s.status === 'Активний');
+      const body = document.getElementById('timesheetBody');
+
+      if (rows.length === 0) {
+        body.innerHTML = `
+          <tr>
+            <td colspan="35" class="px-4 py-8 text-center text-slate-400">
+              У цьому місяці ще немає учнів. Натисніть <strong>«+ Додати моїх учнів»</strong>.
+            </td>
+          </tr>
+        `;
+      } else {
+        body.innerHTML = rows.map((row, idx) => {
+          const rowBg = idx % 2 === 1 ? 'bg-brand-50/50' : 'bg-white';
+          const rowHrs = getRowHours(row, maxD);
+          const rowAmt = rowHrs * (parseFloat(row.teacherRate) || 0);
+
+          const options = [...activeStudents];
+          if (row.studentId && !options.some(s => s.id === row.studentId)) {
+            const found = session.students.find(s => s.id === row.studentId);
+            if (found) options.push(found);
+            else if (row.studentName) options.push({ id: row.studentId, name: row.studentName, status: 'Архів' });
+          }
+
+          let dayCells = '';
+          for (let d = 1; d <= 31; d++) {
+            const disabled = d > maxD;
+            const val = row.days[String(d)] !== undefined ? row.days[String(d)] : '';
+            dayCells += `
+              <td class="p-[1px] text-center ${disabled ? 'day-disabled' : ''}">
+                <input
+                  type="text"
+                  inputmode="decimal"
+                  data-row="${row.rowId}"
+                  data-day="${d}"
+                  value="${escapeHtml(String(val))}"
+                  ${disabled ? 'disabled tabindex="-1"' : ''}
+                  class="day-input tabular-nums ${disabled ? 'day-disabled border-transparent' : ''}"
+                  aria-label="День ${d}"
+                />
+              </td>
+            `;
+          }
+
+          return `
+            <tr class="${rowBg} hover:bg-brand-50 transition">
+              <td class="px-1.5 py-1.5 align-middle">
+                <select data-action="change-student" data-row="${row.rowId}" class="w-full rounded border border-brand-200 bg-white px-1 py-0.5 text-[11px] font-semibold text-brand-900 focus:outline-none focus:ring-1 focus:ring-brand-600">
+                  <option value="">— Учень —</option>
+                  ${options.map(s => `<option value="${s.id}" ${s.id === row.studentId ? 'selected' : ''}>${escapeHtml(s.name)}</option>`).join('')}
+                </select>
+                <div class="text-[10px] text-slate-500 truncate mt-0.5">${escapeHtml(row.subject || '—')}</div>
+              </td>
+              <td class="px-1 py-1.5 text-center font-semibold text-amber-800 text-[11px] tabular-nums">
+                ${row.teacherRate || 0}
+              </td>
+              ${dayCells}
+              <td class="px-1 py-1.5 text-right font-bold text-brand-800 text-[11px] tabular-nums" data-row-hours="${row.rowId}">${fmtNum(rowHrs)}</td>
+              <td class="px-1.5 py-1.5 text-right tabular-nums">
+                <div class="flex items-center justify-end gap-1">
+                  <span class="font-bold text-[11px] text-emerald-700" data-row-amt="${row.rowId}">${fmtMoney(rowAmt)}</span>
+                  <button type="button" data-action="delete-row" data-row="${row.rowId}" class="text-slate-400 hover:text-rose-600 text-sm leading-none px-0.5 cursor-pointer" title="Видалити рядок">&times;</button>
+                </div>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      const dayTotals = Array(31).fill(0);
+      let grandHours = 0;
+      let grandAmt = 0;
+      rows.forEach(row => {
+        const hrs = getRowHours(row, maxD);
+        grandHours += hrs;
+        grandAmt += hrs * (parseFloat(row.teacherRate) || 0);
+        for (let d = 1; d <= maxD; d++) {
+          const v = parseFloat(row.days[String(d)]);
+          if (!isNaN(v) && v > 0) dayTotals[d - 1] += v;
+        }
+      });
+
+      document.getElementById('monthSummaryPill').textContent = `Разом: ${fmtNum(grandHours)} год · Нараховано: ${fmtMoney(grandAmt)}`;
+      document.getElementById('timesheetFoot').innerHTML = `
+        <tr>
+          <td class="px-2 py-2 text-[11px]">Разом (${rows.length})</td>
+          <td class="px-1 py-2"></td>
+          ${dayTotals.map((t, idx) => `<td class="px-0 py-2 text-center text-[10px] tabular-nums ${idx + 1 > maxD ? 'day-disabled' : ''}" data-day-total="${idx + 1}">${idx + 1 <= maxD ? (t > 0 ? fmtNum(t) : '0') : ''}</td>`).join('')}
+          <td class="px-1 py-2 text-right text-[11px] tabular-nums" id="footGrandHours">${fmtNum(grandHours)}</td>
+          <td class="px-1.5 py-2 text-right text-[11px] text-emerald-800 tabular-nums" id="footGrandAmt">${fmtMoney(grandAmt)}</td>
+        </tr>
+      `;
+    }
+
+    function updateTimesheetTotalsOnly() {
+      const year = session.year;
+      const mIdx = session.activeMonth;
+      const maxD = daysInMonth(year, mIdx);
+      const rows = ensureMonthRows(year, mIdx);
+
+      const dayTotals = Array(31).fill(0);
+      let grandHours = 0;
+      let grandAmt = 0;
+
+      rows.forEach(row => {
+        const hrs = getRowHours(row, maxD);
+        const amt = hrs * (parseFloat(row.teacherRate) || 0);
+        grandHours += hrs;
+        grandAmt += amt;
+
+        const hEl = document.querySelector(`[data-row-hours="${row.rowId}"]`);
+        const aEl = document.querySelector(`[data-row-amt="${row.rowId}"]`);
+        if (hEl) hEl.textContent = fmtNum(hrs);
+        if (aEl) aEl.textContent = fmtMoney(amt);
+
+        for (let d = 1; d <= maxD; d++) {
+          const v = parseFloat(row.days[String(d)]);
+          if (!isNaN(v) && v > 0) dayTotals[d - 1] += v;
+        }
+      });
+
+      for (let d = 1; d <= maxD; d++) {
+        const dEl = document.querySelector(`[data-day-total="${d}"]`);
+        if (dEl) dEl.textContent = dayTotals[d - 1] > 0 ? fmtNum(dayTotals[d - 1]) : '0';
+      }
+
+      const fH = document.getElementById('footGrandHours');
+      const fA = document.getElementById('footGrandAmt');
+      if (fH) fH.textContent = fmtNum(grandHours);
+      if (fA) fA.textContent = fmtMoney(grandAmt);
+      document.getElementById('monthSummaryPill').textContent = `Разом: ${fmtNum(grandHours)} год · Нараховано: ${fmtMoney(grandAmt)}`;
+    }
+
+    // --- MONTHLY PLAN ---
+    function timeToMinutes(timeStr) {
+      if (!timeStr || !timeStr.includes(':')) return null;
+      const parts = timeStr.split(':');
+      const hh = parseInt(parts[0], 10);
+      const mm = parseInt(parts[1], 10);
+      if (isNaN(hh) || isNaN(mm)) return null;
+      return hh * 60 + mm;
+    }
+
+    function minutesToTime(totalMins) {
+      const m = ((totalMins % 1440) + 1440) % 1440;
+      const hh = String(Math.floor(m / 60)).padStart(2, '0');
+      const mm = String(m % 60).padStart(2, '0');
+      return `${hh}:${mm}`;
+    }
+
+    function calcEndTime(startTimeStr, hours) {
+      const start = timeToMinutes(startTimeStr);
+      if (start === null) return '—';
+      const durMins = Math.round((parseFloat(hours) || 0) * 60);
+      return minutesToTime(start + durMins);
+    }
+
+    function updatePlanEndTimePreviews() {
+      const t1 = document.getElementById('planTimeInput')?.value;
+      const h1 = document.getElementById('planHoursInput')?.value;
+      const p1 = document.getElementById('planEndTimePreview');
+      if (p1) p1.textContent = calcEndTime(t1, h1);
+
+      const t2 = document.getElementById('rescheduleTimeInput')?.value;
+      const h2 = document.getElementById('rescheduleHoursInput')?.value;
+      const p2 = document.getElementById('rescheduleEndTimePreview');
+      if (p2) p2.textContent = calcEndTime(t2, h2);
+    }
+
+    function ensureDayPlan(dateStr) {
+      if (!session.dailyPlans[dateStr]) session.dailyPlans[dateStr] = [];
+      return session.dailyPlans[dateStr];
+    }
+
+    function findLessonConflict(dateStr, startTimeStr, hours, excludeId = null) {
+      const BUFFER_MINS = 15;
+      const start = timeToMinutes(startTimeStr);
+      if (start === null) return null;
+      const dur = Math.round((parseFloat(hours) || 0) * 60);
+      const end = start + dur;
+      if (end > 1440) {
+        return { message: 'Урок не може закінчуватися після 24:00 у межах одного дня.' };
+      }
+      const existing = ensureDayPlan(dateStr);
+      for (const other of existing) {
+        if (excludeId && other.id === excludeId) continue;
+        const oStart = timeToMinutes(other.time);
+        if (oStart === null) continue;
+        const oEnd = oStart + Math.round((parseFloat(other.hours) || 0) * 60);
+        if (!(end + BUFFER_MINS <= oStart || start >= oEnd + BUFFER_MINS)) {
+          const otherRange = `${minutesToTime(oStart)}–${minutesToTime(oEnd)}`;
+          const nextFree = minutesToTime(oEnd + BUFFER_MINS);
+          return {
+            message: `Потрібна перерва мінімум 15 хв між уроками (конфлікт з уроком ${otherRange} — ${other.studentName || 'Учень'}). Найближчий вільний початок після нього: ${nextFree}.`
+          };
+        }
+      }
+      return null;
+    }
+
+    function formatDateStr(year, monthIdx, day) {
+      const m = String(monthIdx + 1).padStart(2, '0');
+      const d = String(day).padStart(2, '0');
+      return `${year}-${m}-${d}`;
+    }
+
+    function renderDailyPlan() {
+      const year = session.year;
+      const mIdx = session.activeMonth;
+      const maxD = daysInMonth(year, mIdx);
+      const pmSel = document.getElementById('planMonthSelect');
+      if (pmSel) pmSel.value = String(mIdx);
+
+      const grid = document.getElementById('planCalendarGrid');
+      const firstDayJs = new Date(year, mIdx, 1).getDay();
+      const offset = firstDayJs === 0 ? 6 : firstDayJs - 1;
+      const todayStr = new Date().toISOString().slice(0, 10);
+
+      let totalLessons = 0;
+      let totalHours = 0;
+      let cellsHtml = '';
+
+      for (let i = 0; i < offset; i++) {
+        cellsHtml += '<div class="min-h-[82px] rounded-lg bg-slate-50/60 border border-slate-100"></div>';
+      }
+
+      for (let d = 1; d <= maxD; d++) {
+        const dateStr = formatDateStr(year, mIdx, d);
+        const items = ensureDayPlan(dateStr).slice().sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+        totalLessons += items.length;
+        items.forEach(it => { totalHours += (parseFloat(it.hours) || 0); });
+
+        const isToday = dateStr === todayStr;
+        const borderCls = isToday ? 'border-brand-600 ring-2 ring-brand-400/40 bg-brand-50/40' : 'border-brand-200/80 bg-white hover:border-brand-400 hover:bg-brand-50/30';
+
+        const badgesHtml = items.slice(0, 3).map(it => {
+          const pillCls = it.done
+            ? 'bg-emerald-100 text-emerald-800'
+            : it.movedFrom
+            ? 'bg-amber-100 text-amber-800'
+            : 'bg-brand-100 text-brand-900';
+          const shortName = (it.studentName || '').split(' ')[0] || 'Урок';
+          const endT = calcEndTime(it.time, it.hours);
+          const timeRange = it.time ? `${it.time}–${endT}` : '';
+          return `<div class="text-[10px] leading-tight px-1.5 py-0.5 rounded truncate ${pillCls}" title="${escapeHtml(timeRange + ' ' + (it.studentName || '') + ' (' + it.hours + ' год)')}">${escapeHtml(timeRange)} ${escapeHtml(shortName)}</div>`;
+        }).join('');
+
+        const moreHtml = items.length > 3 ? `<div class="text-[10px] text-brand-700 font-semibold">+ ще ${items.length - 3}</div>` : '';
+
+        cellsHtml += `
+          <button type="button" data-plan-date="${dateStr}" class="plan-day-cell min-h-[86px] rounded-lg border p-1.5 text-left flex flex-col justify-between transition cursor-pointer ${borderCls}">
+            <div class="flex items-center justify-between w-full mb-1">
+              <span class="text-xs font-bold ${isToday ? 'text-brand-700' : 'text-brand-950'}">${d}</span>
+              <span class="text-[10px] text-brand-500 font-bold">+</span>
+            </div>
+            <div class="space-y-0.5 w-full overflow-hidden">
+              ${badgesHtml}
+              ${moreHtml}
+            </div>
+          </button>
+        `;
+      }
+
+      grid.innerHTML = cellsHtml;
+      document.getElementById('planSummaryPill').textContent = `Заплановано за місяць: ${totalLessons} ур. (${fmtNum(totalHours)} год)`;
+    }
+
+    function resetPlanFormState() {
+      document.getElementById('editPlanId').value = '';
+      document.getElementById('planFormHeading').textContent = 'Додати новий урок';
+      document.getElementById('planTimeInput').value = '15:00';
+      document.getElementById('planHoursInput').value = '1';
+      document.getElementById('planTopicInput').value = '';
+      document.getElementById('planRescheduleCheck').checked = false;
+      document.getElementById('planRescheduleFields').classList.add('hidden');
+      document.getElementById('rescheduleDateInput').value = activePlanDate;
+      document.getElementById('rescheduleTimeInput').value = '15:00';
+      document.getElementById('rescheduleHoursInput').value = '1';
+      document.getElementById('resetPlanFormBtn').classList.add('hidden');
+      const alertBox = document.getElementById('planConflictAlert');
+      if (alertBox) { alertBox.classList.add('hidden'); alertBox.textContent = ''; }
+      updatePlanEndTimePreviews();
+    }
+
+    function renderPlanDayModalList() {
+      const items = ensureDayPlan(activePlanDate).slice().sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+      const container = document.getElementById('planDayLessonsList');
+      if (items.length === 0) {
+        container.innerHTML = '<div class="text-xs text-slate-400 text-center py-2">На цю дату уроків ще немає.</div>';
+        return;
+      }
+      container.innerHTML = items.map(it => `
+        <div class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl border border-brand-200 bg-brand-50/40">
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="text-xs font-bold text-brand-900 tabular-nums">${escapeHtml(it.time || '')}–${escapeHtml(calcEndTime(it.time, it.hours))}</span>
+              <span class="text-xs font-semibold text-brand-800">${escapeHtml(it.studentName || '')}</span>
+              <span class="text-[11px] text-slate-500">(${fmtNum(parseFloat(it.hours) || 0)} год)</span>
+              ${it.movedFrom ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-semibold">Перенесено з ${escapeHtml(it.movedFrom)}</span>` : ''}
+            </div>
+            ${it.topic ? `<div class="text-[11px] text-slate-600 mt-0.5">${escapeHtml(it.topic)}</div>` : ''}
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            <button type="button" data-action="sync-plan-timesheet" data-id="${it.id}" class="px-2 py-1 rounded text-[11px] font-semibold cursor-pointer ${it.done ? 'bg-emerald-100 text-emerald-800' : 'bg-emerald-600 hover:bg-emerald-500 text-white'}" title="Зарахувати години в Табель (1–31)">
+              ${it.done ? '✓ В табелі' : 'В табель'}
+            </button>
+            <button type="button" data-action="edit-plan" data-id="${it.id}" class="px-2 py-1 rounded bg-brand-100 hover:bg-brand-200 text-brand-900 text-[11px] font-semibold cursor-pointer">Ред.</button>
+            <button type="button" data-action="delete-plan" data-id="${it.id}" class="px-2 py-1 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-semibold cursor-pointer">×</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function openPlanModalForDate(dateStr) {
+      activePlanDate = dateStr;
+      const parts = dateStr.split('-');
+      const mName = MONTHS[parseInt(parts[1], 10) - 1]?.name || '';
+      document.getElementById('planModalTitle').textContent = `План уроків: ${parts[2]} ${mName} ${parts[0]}`;
+
+      const sel = document.getElementById('planStudentSelect');
+      const active = session.students.filter(s => s.status === 'Активний');
+      sel.innerHTML = active.length
+        ? active.map(s => `<option value="${s.id}">${escapeHtml(s.name)} (${escapeHtml(s.subject)})</option>`).join('')
+        : '<option value="">— Немає активних учнів —</option>';
+
+      resetPlanFormState();
+      renderPlanDayModalList();
+      document.getElementById('planModal').classList.remove('hidden');
+    }
+
+    function populatePlanFormForEdit(item) {
+      document.getElementById('editPlanId').value = item.id;
+      document.getElementById('planFormHeading').textContent = 'Редагувати / Перенести урок';
+      document.getElementById('planTimeInput').value = item.time || '15:00';
+      document.getElementById('planHoursInput').value = item.hours || 1;
+      document.getElementById('planStudentSelect').value = item.studentId || '';
+      document.getElementById('planTopicInput').value = item.topic || '';
+      document.getElementById('planRescheduleCheck').checked = false;
+      document.getElementById('planRescheduleFields').classList.add('hidden');
+      document.getElementById('rescheduleDateInput').value = activePlanDate;
+      document.getElementById('rescheduleTimeInput').value = item.time || '15:00';
+      document.getElementById('rescheduleHoursInput').value = item.hours || 1;
+      document.getElementById('resetPlanFormBtn').classList.remove('hidden');
+      const alertBox = document.getElementById('planConflictAlert');
+      if (alertBox) { alertBox.classList.add('hidden'); alertBox.textContent = ''; }
+      updatePlanEndTimePreviews();
+    }
+
+    function recomputeTimesheetDayFromPlan(dateStr, studentId, fallbackName, fallbackSubject) {
+      const parts = dateStr.split('-');
+      if (parts.length !== 3) return 0;
+      const yr = parseInt(parts[0], 10);
+      const mo = parseInt(parts[1], 10) - 1;
+      const dy = parseInt(parts[2], 10);
+
+      const dayLessons = ensureDayPlan(dateStr).filter(x => x.studentId === studentId && x.done);
+      const totalHrs = dayLessons.reduce((sum, x) => sum + (parseFloat(x.hours) || 0), 0);
+
+      const rows = ensureMonthRows(yr, mo);
+      let row = rows.find(r => r.studentId === studentId);
+      if (!row && totalHrs > 0) {
+        const stu = session.students.find(s => s.id === studentId);
+        row = {
+          rowId: uid('row'),
+          studentId: studentId,
+          studentName: fallbackName || (stu ? stu.name : ''),
+          subject: fallbackSubject || (stu ? stu.subject : ''),
+          teacher: session.teacher,
+          teacherRate: stu ? stu.teacherRate : 0,
+          days: {}
+        };
+        rows.push(row);
+      }
+      if (row) {
+        if (totalHrs > 0) row.days[String(dy)] = totalHrs;
+        else delete row.days[String(dy)];
+      }
+      return totalHrs;
+    }
+
+    function syncPlanLessonToTimesheet(item) {
+      item.done = !item.done;
+      const totalHrs = recomputeTimesheetDayFromPlan(activePlanDate, item.studentId, item.studentName, item.subject);
+      saveTeacherPlans();
+      renderPlanDayModalList();
+      renderDailyPlan();
+      const parts = activePlanDate.split('-');
+      if (item.done) {
+        showToast(`У табелі за ${parts[2]}.${parts[1]}.${parts[0]}: ${fmtNum(totalHrs)} год (натисніть «Зберегти в загальну базу»)`, 'success');
+      } else {
+        showToast(`Знято з табеля (залишилось: ${fmtNum(totalHrs)} год)`);
+      }
+    }
+
+    function renderSummary() {
+      const year = session.year;
+      const activeStudents = session.students.filter(s => s.status === 'Активний');
+      const studentMap = {};
+      session.students.forEach(s => {
+        studentMap[s.name] = { name: s.name, sub: s.subject, hours: Array(12).fill(0), amount: Array(12).fill(0) };
+      });
+
+      const monthHours = Array(12).fill(0);
+      const monthAmts = Array(12).fill(0);
+
+      for (let m = 0; m < 12; m++) {
+        const rows = session.timesheets[getMonthKey(year, m)] || [];
+        const maxD = daysInMonth(year, m);
+        rows.forEach(r => {
+          const hrs = getRowHours(r, maxD);
+          const amt = hrs * (parseFloat(r.teacherRate) || 0);
+          monthHours[m] += hrs;
+          monthAmts[m] += amt;
+          const sName = (r.studentName || 'Без учня').trim();
+          if (!studentMap[sName]) {
+            studentMap[sName] = { name: sName, sub: r.subject || '', hours: Array(12).fill(0), amount: Array(12).fill(0) };
+          }
+          studentMap[sName].hours[m] += hrs;
+          studentMap[sName].amount[m] += amt;
+        });
+      }
+
+      const totalH = monthHours.reduce((a, b) => a + b, 0);
+      const totalA = monthAmts.reduce((a, b) => a + b, 0);
+
+      document.getElementById('kpiMyStudents').textContent = String(activeStudents.length);
+      document.getElementById('kpiMyHours').textContent = fmtNum(totalH);
+      document.getElementById('kpiMyEarnings').textContent = fmtMoney(totalA);
+
+      document.getElementById('summaryHead').innerHTML = `
+        <tr>
+          <th class="px-3 py-2.5 text-left font-semibold whitespace-nowrap">Учень</th>
+          ${MONTHS.map(m => `<th class="px-2 py-2.5 text-center font-semibold">${m.short}</th>`).join('')}
+          <th class="px-3 py-2.5 text-right font-semibold whitespace-nowrap">Разом год</th>
+          <th class="px-3 py-2.5 text-right font-semibold whitespace-nowrap">Сума, грн</th>
+        </tr>
+      `;
+
+      const list = Object.values(studentMap).sort((a, b) => a.name.localeCompare(b.name, 'uk'));
+      document.getElementById('summaryBody').innerHTML = list.length === 0
+        ? `<tr><td colspan="15" class="px-4 py-6 text-center text-slate-400">Немає даних</td></tr>`
+        : list.map((item, idx) => {
+            const sH = item.hours.reduce((a, b) => a + b, 0);
+            const sA = item.amount.reduce((a, b) => a + b, 0);
+            const bg = idx % 2 === 1 ? 'bg-brand-50/50' : 'bg-white';
+            return `
+              <tr class="${bg} hover:bg-brand-50 transition">
+                <td class="px-3 py-2.5 font-semibold text-brand-900 whitespace-nowrap">
+                  ${escapeHtml(item.name)}
+                  ${item.sub ? `<div class="text-[11px] font-normal text-slate-500">${escapeHtml(item.sub)}</div>` : ''}
+                </td>
+                ${item.hours.map((h, mIdx) => {
+                  const a = item.amount[mIdx];
+                  return `
+                    <td class="px-2 py-2 text-center tabular-nums">
+                      <div class="font-medium ${h > 0 ? 'text-brand-900' : 'text-slate-300'}">${fmtNum(h)}</div>
+                      ${a > 0 ? `<div class="text-[10px] text-emerald-700">${Math.round(a).toLocaleString('uk-UA')}</div>` : ''}
+                    </td>
+                  `;
+                }).join('')}
+                <td class="px-3 py-2.5 text-right font-bold text-brand-800 tabular-nums whitespace-nowrap">${fmtNum(sH)}</td>
+                <td class="px-3 py-2.5 text-right font-bold text-emerald-700 tabular-nums whitespace-nowrap">${fmtMoney(sA)}</td>
+              </tr>
+            `;
+          }).join('');
+
+      document.getElementById('summaryFoot').innerHTML = `
+        <tr>
+          <td class="px-3 py-2.5 whitespace-nowrap">Разом за ${year} рік</td>
+          ${monthHours.map((h, mIdx) => `
+            <td class="px-2 py-2 text-center tabular-nums">
+              <div>${fmtNum(h)}</div>
+              <div class="text-[10px] font-semibold text-emerald-700">${Math.round(monthAmts[mIdx]).toLocaleString('uk-UA')}</div>
+            </td>
+          `).join('')}
+          <td class="px-3 py-2.5 text-right tabular-nums whitespace-nowrap">${fmtNum(totalH)}</td>
+          <td class="px-3 py-2.5 text-right tabular-nums whitespace-nowrap text-emerald-800">${fmtMoney(totalA)}</td>
+        </tr>
+      `;
+    }
+
+    function init() {
+      loadSavedAuth();
+      const mSel = document.getElementById('monthSelect');
+      mSel.innerHTML = MONTHS.map(m => `<option value="${m.id}">${m.code} ${m.name}</option>`).join('');
+      const pmSel = document.getElementById('planMonthSelect');
+      if (pmSel) {
+        pmSel.innerHTML = MONTHS.map(m => `<option value="${m.id}">${m.code} ${m.name}</option>`).join('');
+        pmSel.addEventListener('change', e => {
+          session.activeMonth = parseInt(e.target.value, 10) || 0;
+          renderDailyPlan();
+        });
+      }
+
+      document.getElementById('loadTeachersBtn').addEventListener('click', () => fetchTeacherList(false));
+      document.getElementById('teacherSelectDropdown').addEventListener('change', e => {
+        if (e.target.value) document.getElementById('teacherNameInput').value = e.target.value;
+      });
+      if (session.apiUrl) fetchTeacherList(true);
+
+      document.getElementById('loginForm').addEventListener('submit', async e => {
+        e.preventDefault();
+        const apiUrl = document.getElementById('apiUrlInput').value.trim();
+        const teacher = document.getElementById('teacherNameInput').value.trim();
+        const pin = document.getElementById('teacherPinInput').value.trim();
+        const btn = document.getElementById('loginSubmitBtn');
+        btn.disabled = true;
+        btn.textContent = 'Підключення...';
+        try {
+          await loadTeacherWorkspace(apiUrl, teacher, pin);
+          showToast('Вітаємо, ' + session.teacher, 'success');
+        } catch (err) {
+          showToast(err.message || 'Не вдалося увійти', 'error');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'Увійти в кабінет';
+        }
+      });
+
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+
+      document.getElementById('yearSelect').addEventListener('change', e => {
+        session.year = parseInt(e.target.value, 10) || 2026;
+        switchTab(session.activeTab);
+      });
+
+      mSel.addEventListener('change', e => {
+        session.activeMonth = parseInt(e.target.value, 10) || 0;
+        renderTimesheet();
+      });
+
+      document.getElementById('prevMonthBtn').addEventListener('click', () => {
+        session.activeMonth = (session.activeMonth + 11) % 12;
+        renderTimesheet();
+      });
+
+      document.getElementById('nextMonthBtn').addEventListener('click', () => {
+        session.activeMonth = (session.activeMonth + 1) % 12;
+        renderTimesheet();
+      });
+
+      document.getElementById('addAllMyStudentsBtn').addEventListener('click', () => {
+        const rows = ensureMonthRows(session.year, session.activeMonth);
+        const active = session.students.filter(s => s.status === 'Активний');
+        let added = 0;
+        active.forEach(s => {
+          if (!rows.some(r => r.studentId === s.id)) {
+            rows.push({
+              rowId: uid('row'),
+              studentId: s.id,
+              studentName: s.name,
+              subject: s.subject,
+              teacher: session.teacher,
+              teacherRate: s.teacherRate,
+              days: {}
+            });
+            added++;
+          }
+        });
+        renderTimesheet();
+        if (active.length === 0) {
+          showToast('У базі поки немає активних учнів, закріплених за вами', 'info');
+        } else {
+          showToast(added > 0 ? `Додано учнів: ${added}` : 'Усі ваші активні учні вже є в місяці', added > 0 ? 'success' : 'info');
+        }
+      });
+
+      document.getElementById('addRowBtn').addEventListener('click', () => {
+        const rows = ensureMonthRows(session.year, session.activeMonth);
+        rows.push({
+          rowId: uid('row'),
+          studentId: '',
+          studentName: '',
+          subject: '',
+          teacher: session.teacher,
+          teacherRate: 0,
+          days: {}
+        });
+        renderTimesheet();
+      });
+
+      document.getElementById('saveCloudBtn').addEventListener('click', saveCurrentMonthToCloud);
+
+      document.getElementById('refreshFromCloudBtn').addEventListener('click', async () => {
+        try {
+          await loadTeacherWorkspace(session.apiUrl, session.teacher, session.pin);
+          showToast('Дані оновлено з бази', 'success');
+        } catch (err) {
+          showToast('Помилка оновлення: ' + err.message, 'error');
+        }
+      });
+
+      document.getElementById('logoutBtn').addEventListener('click', () => {
+        document.getElementById('appWorkspace').classList.add('hidden');
+        document.getElementById('loginScreen').classList.remove('hidden');
+      });
+
+      document.getElementById('prevPlanMonthBtn').addEventListener('click', () => {
+        session.activeMonth = (session.activeMonth + 11) % 12;
+        renderDailyPlan();
+      });
+      document.getElementById('nextPlanMonthBtn').addEventListener('click', () => {
+        session.activeMonth = (session.activeMonth + 1) % 12;
+        renderDailyPlan();
+      });
+
+      document.getElementById('planCalendarGrid').addEventListener('click', e => {
+        const cell = e.target.closest('[data-plan-date]');
+        if (cell) openPlanModalForDate(cell.dataset.planDate);
+      });
+
+      document.getElementById('closePlanModalBtn').addEventListener('click', () => document.getElementById('planModal').classList.add('hidden'));
+      document.getElementById('cancelPlanModalBtn').addEventListener('click', () => document.getElementById('planModal').classList.add('hidden'));
+      document.getElementById('resetPlanFormBtn').addEventListener('click', resetPlanFormState);
+
+      ['planTimeInput', 'planHoursInput', 'rescheduleTimeInput', 'rescheduleHoursInput'].forEach(id => {
+        document.getElementById(id).addEventListener('input', updatePlanEndTimePreviews);
+      });
+
+      document.getElementById('planRescheduleCheck').addEventListener('change', e => {
+        const box = document.getElementById('planRescheduleFields');
+        if (e.target.checked) {
+          box.classList.remove('hidden');
+          document.getElementById('rescheduleDateInput').value = document.getElementById('rescheduleDateInput').value || activePlanDate;
+          document.getElementById('rescheduleTimeInput').value = document.getElementById('rescheduleTimeInput').value || document.getElementById('planTimeInput').value;
+          document.getElementById('rescheduleHoursInput').value = document.getElementById('rescheduleHoursInput').value || document.getElementById('planHoursInput').value;
+          updatePlanEndTimePreviews();
+        } else {
+          box.classList.add('hidden');
+        }
+      });
+
+      document.getElementById('planForm').addEventListener('submit', e => {
+        e.preventDefault();
+        const editId = document.getElementById('editPlanId').value;
+        const stuId = document.getElementById('planStudentSelect').value;
+        const stu = session.students.find(s => s.id === stuId);
+        if (!stu) {
+          showToast('Оберіть учня', 'error');
+          return;
+        }
+
+        const isRescheduled = document.getElementById('planRescheduleCheck').checked;
+        const basePayload = {
+          time: document.getElementById('planTimeInput').value,
+          hours: parseFloat(document.getElementById('planHoursInput').value) || 1,
+          studentId: stu.id,
+          studentName: stu.name,
+          subject: stu.subject,
+          topic: document.getElementById('planTopicInput').value.trim()
+        };
+
+        const alertBox = document.getElementById('planConflictAlert');
+        alertBox.classList.add('hidden');
+
+        if (isRescheduled) {
+          const targetDate = document.getElementById('rescheduleDateInput').value;
+          const targetTime = document.getElementById('rescheduleTimeInput').value || basePayload.time;
+          const targetHours = parseFloat(document.getElementById('rescheduleHoursInput').value) || basePayload.hours;
+          if (!targetDate) {
+            showToast('Оберіть нову дату для перенесення', 'error');
+            return;
+          }
+          const reschedConflict = findLessonConflict(targetDate, targetTime, targetHours, editId || null);
+          if (reschedConflict) {
+            alertBox.textContent = reschedConflict.message;
+            alertBox.classList.remove('hidden');
+            showToast('Конфлікт розкладу (мінімум 15 хв перерви)', 'error');
+            return;
+          }
+          if (editId) {
+            session.dailyPlans[activePlanDate] = ensureDayPlan(activePlanDate).filter(it => it.id !== editId);
+          }
+          const targetList = ensureDayPlan(targetDate);
+          targetList.push({
+            id: editId || uid('plan'),
+            done: false,
+            movedFrom: activePlanDate,
+            studentId: basePayload.studentId,
+            studentName: basePayload.studentName,
+            subject: basePayload.subject,
+            topic: basePayload.topic,
+            time: targetTime,
+            hours: targetHours
+          });
+          saveTeacherPlans();
+          resetPlanFormState();
+          renderPlanDayModalList();
+          renderDailyPlan();
+          showToast(`Урок автоматично перенесено на ${targetDate} (${targetTime})`, 'success');
+          return;
+        }
+
+        const conflict = findLessonConflict(activePlanDate, basePayload.time, basePayload.hours, editId || null);
+        if (conflict) {
+          alertBox.textContent = conflict.message;
+          alertBox.classList.remove('hidden');
+          showToast('Конфлікт розкладу (мінімум 15 хв перерви)', 'error');
+          return;
+        }
+
+        const items = ensureDayPlan(activePlanDate);
+        if (editId) {
+          const idx = items.findIndex(it => it.id === editId);
+          if (idx !== -1) items[idx] = { ...items[idx], ...basePayload };
+        } else {
+          items.push({ id: uid('plan'), done: false, ...basePayload });
+        }
+        saveTeacherPlans();
+        resetPlanFormState();
+        renderPlanDayModalList();
+        renderDailyPlan();
+        showToast('Урок збережено у плані', 'success');
+      });
+
+      document.getElementById('planDayLessonsList').addEventListener('click', e => {
+        const items = ensureDayPlan(activePlanDate);
+        const syncBtn = e.target.closest('[data-action="sync-plan-timesheet"]');
+        if (syncBtn) {
+          const it = items.find(x => x.id === syncBtn.dataset.id);
+          if (it) syncPlanLessonToTimesheet(it);
+          return;
+        }
+        const editBtn = e.target.closest('[data-action="edit-plan"]');
+        if (editBtn) {
+          const it = items.find(x => x.id === editBtn.dataset.id);
+          if (it) populatePlanFormForEdit(it);
+          return;
+        }
+        const delBtn = e.target.closest('[data-action="delete-plan"]');
+        if (delBtn) {
+          const targetItem = items.find(x => x.id === delBtn.dataset.id);
+          session.dailyPlans[activePlanDate] = items.filter(x => x.id !== delBtn.dataset.id);
+          if (targetItem && targetItem.done) {
+            recomputeTimesheetDayFromPlan(activePlanDate, targetItem.studentId, targetItem.studentName, targetItem.subject);
+          }
+          saveTeacherPlans();
+          renderPlanDayModalList();
+          renderDailyPlan();
+        }
+      });
+
+      const tsBody = document.getElementById('timesheetBody');
+      tsBody.addEventListener('change', e => {
+        const target = e.target;
+        if (target.dataset.action !== 'change-student') return;
+        const rows = ensureMonthRows(session.year, session.activeMonth);
+        const row = rows.find(r => r.rowId === target.dataset.row);
+        if (!row) return;
+        const stu = session.students.find(s => s.id === target.value);
+        if (stu) {
+          row.studentId = stu.id;
+          row.studentName = stu.name;
+          row.subject = stu.subject;
+          row.teacherRate = stu.teacherRate;
+        } else {
+          row.studentId = '';
+          row.studentName = '';
+          row.subject = '';
+          row.teacherRate = 0;
+        }
+        renderTimesheet();
+      });
+
+      tsBody.addEventListener('input', e => {
+        const target = e.target;
+        if (!target.classList.contains('day-input')) return;
+        const rows = ensureMonthRows(session.year, session.activeMonth);
+        const row = rows.find(r => r.rowId === target.dataset.row);
+        if (!row) return;
+        const dayKey = target.dataset.day;
+        const raw = target.value.trim().replace(',', '.');
+        if (raw === '') {
+          delete row.days[dayKey];
+          target.classList.remove('invalid');
+          updateTimesheetTotalsOnly();
+          return;
+        }
+        if (!/^\d+(\.\d+)?$/.test(raw)) {
+          target.classList.add('invalid');
+          showToast('Дозволено лише числа (наприклад: 1 або 1.5)', 'error');
+          return;
+        }
+        const num = parseFloat(raw);
+        if (isNaN(num) || num < 0 || num > 24) {
+          target.classList.add('invalid');
+          showToast('Введіть кількість годин від 0 до 24', 'error');
+          return;
+        }
+        target.classList.remove('invalid');
+        row.days[dayKey] = num;
+        updateTimesheetTotalsOnly();
+      });
+
+      tsBody.addEventListener('click', e => {
+        const btn = e.target.closest('[data-action="delete-row"]');
+        if (!btn) return;
+        const key = getMonthKey(session.year, session.activeMonth);
+        session.timesheets[key] = (session.timesheets[key] || []).filter(r => r.rowId !== btn.dataset.row);
+        renderTimesheet();
+      });
+    }
+
+    init();
+  </script>
+</body>
+</html>
