@@ -851,15 +851,9 @@
           let title = `${timeRange} ${it.studentName || ''} (${it.hours} год)`;
 
           if (it.rescheduledTo) {
-            pillCls = 'bg-rose-100 text-rose-800 border border-rose-300 line-through';
+            pillCls = 'bg-rose-100 text-rose-800 border border-rose-300 font-semibold';
             label = `Перенесено · ${shortName}`;
             title = `Перенесено на ${it.rescheduledTo}: ${title}`;
-          } else if (it.movedFrom) {
-            pillCls = it.done
-              ? 'bg-emerald-100 text-emerald-800 border border-rose-400'
-              : 'bg-rose-100 text-rose-800 border border-rose-300 font-semibold';
-            label = `Перенесено · ${timeRange} ${shortName}`;
-            title = `Перенесено з ${it.movedFrom}: ${title}`;
           } else if (it.done) {
             pillCls = 'bg-emerald-100 text-emerald-800';
           }
@@ -911,30 +905,28 @@
         return;
       }
       container.innerHTML = items.map(it => {
-        const isMoved = Boolean(it.movedFrom || it.rescheduledTo);
-        const cardCls = isMoved ? 'border-rose-300 bg-rose-50/70' : 'border-brand-200 bg-brand-50/40';
-        const strikeCls = it.rescheduledTo ? 'line-through text-rose-700' : '';
+        const isResched = Boolean(it.rescheduledTo);
+        const cardCls = isResched ? 'border-rose-300 bg-rose-50/80' : 'border-brand-200 bg-brand-50/40';
         return `
         <div class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl border ${cardCls}">
           <div class="min-w-0 flex-1">
             <div class="flex items-center gap-1.5 flex-wrap">
-              <span class="text-xs font-bold text-brand-900 tabular-nums ${strikeCls}">${escapeHtml(it.time || '')}–${escapeHtml(calcEndTime(it.time, it.hours))}</span>
-              <span class="text-xs font-semibold text-brand-800 ${strikeCls}">${escapeHtml(it.studentName || '')}</span>
+              <span class="text-xs font-bold ${isResched ? 'text-rose-800' : 'text-brand-900'} tabular-nums">${escapeHtml(it.time || '')}–${escapeHtml(calcEndTime(it.time, it.hours))}</span>
+              <span class="text-xs font-semibold ${isResched ? 'text-rose-800' : 'text-brand-800'}">${escapeHtml(it.studentName || '')}</span>
               <span class="text-[11px] text-slate-500">(${fmtNum(parseFloat(it.hours) || 0)} год)</span>
-              ${it.rescheduledTo ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 border border-rose-300 font-semibold">Перенесено на ${escapeHtml(it.rescheduledTo)}</span>` : ''}
-              ${it.movedFrom ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 border border-rose-300 font-semibold">Перенесено з ${escapeHtml(it.movedFrom)}</span>` : ''}
+              ${isResched ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 border border-rose-300 font-semibold">Перенесено на ${escapeHtml(it.rescheduledTo)}</span>` : ''}
             </div>
             ${it.topic ? `<div class="text-[11px] text-slate-600 mt-0.5">${escapeHtml(it.topic)}</div>` : ''}
           </div>
+          ${isResched ? '' : `
           <div class="flex items-center gap-1 shrink-0">
-            ${it.rescheduledTo ? '' : `
-              <button type="button" data-action="sync-plan-timesheet" data-id="${it.id}" class="px-2 py-1 rounded text-[11px] font-semibold cursor-pointer ${it.done ? 'bg-emerald-100 text-emerald-800' : 'bg-emerald-600 hover:bg-emerald-500 text-white'}" title="Зарахувати години в Табель (1–31)">
-                ${it.done ? '✓ В табелі' : 'В табель'}
-              </button>
-              <button type="button" data-action="edit-plan" data-id="${it.id}" class="px-2 py-1 rounded bg-brand-100 hover:bg-brand-200 text-brand-900 text-[11px] font-semibold cursor-pointer">Ред.</button>
-            `}
+            <button type="button" data-action="sync-plan-timesheet" data-id="${it.id}" class="px-2 py-1 rounded text-[11px] font-semibold cursor-pointer ${it.done ? 'bg-emerald-100 text-emerald-800' : 'bg-emerald-600 hover:bg-emerald-500 text-white'}" title="Зарахувати години в Табель (1–31)">
+              ${it.done ? '✓ В табелі' : 'В табель'}
+            </button>
+            <button type="button" data-action="edit-plan" data-id="${it.id}" class="px-2 py-1 rounded bg-brand-100 hover:bg-brand-200 text-brand-900 text-[11px] font-semibold cursor-pointer">Ред.</button>
             <button type="button" data-action="delete-plan" data-id="${it.id}" class="px-2 py-1 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-semibold cursor-pointer">×</button>
           </div>
+          `}
         </div>
       `;
       }).join('');
@@ -1292,33 +1284,43 @@
             showToast('Оберіть нову дату для перенесення', 'error');
             return;
           }
-          const reschedConflict = findLessonConflict(targetDate, targetTime, targetHours, editId || null);
+          if (targetDate === activePlanDate) {
+            showToast('Для перенесення оберіть іншу дату (не поточну)', 'error');
+            return;
+          }
+          const reschedConflict = findLessonConflict(targetDate, targetTime, targetHours, null);
           if (reschedConflict) {
             alertBox.textContent = reschedConflict.message;
             alertBox.classList.remove('hidden');
             showToast('Конфлікт розкладу (мінімум 15 хв перерви)', 'error');
             return;
           }
-          if (editId) {
-            const origList = ensureDayPlan(activePlanDate);
-            const origIdx = origList.findIndex(it => it.id === editId);
-            if (origIdx !== -1) {
-              const wasDone = origList[origIdx].done;
-              origList[origIdx] = {
-                ...origList[origIdx],
-                done: false,
-                rescheduledTo: targetDate
-              };
-              if (wasDone) {
-                recomputeTimesheetDayFromPlan(activePlanDate, origList[origIdx].studentId, origList[origIdx].studentName, origList[origIdx].subject);
-              }
+          const origList = ensureDayPlan(activePlanDate);
+          let origIdx = editId
+            ? origList.findIndex(it => it.id === editId)
+            : origList.findIndex(it => !it.rescheduledTo && it.studentId === basePayload.studentId && it.time === basePayload.time);
+          if (origIdx !== -1) {
+            const wasDone = origList[origIdx].done;
+            origList[origIdx] = {
+              ...origList[origIdx],
+              done: false,
+              rescheduledTo: targetDate
+            };
+            if (wasDone) {
+              recomputeTimesheetDayFromPlan(activePlanDate, origList[origIdx].studentId, origList[origIdx].studentName, origList[origIdx].subject);
             }
+          } else {
+            origList.push({
+              id: uid('plan'),
+              done: false,
+              rescheduledTo: targetDate,
+              ...basePayload
+            });
           }
           const targetList = ensureDayPlan(targetDate);
           targetList.push({
             id: uid('plan'),
             done: false,
-            movedFrom: activePlanDate,
             studentId: basePayload.studentId,
             studentName: basePayload.studentName,
             subject: basePayload.subject,
