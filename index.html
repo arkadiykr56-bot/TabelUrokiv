@@ -73,6 +73,24 @@
 </head>
 <body class="min-h-screen flex flex-col md:flex-row">
 
+  <!-- Manager PIN Lock Screen -->
+  <div id="managerLockScreen" class="fixed inset-0 z-[100] hidden bg-gradient-to-br from-[#17072E] via-[#260D4B] to-[#3B1773] flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 space-y-4 border border-brand-200">
+      <div class="flex flex-col items-center text-center gap-2">
+        <div class="w-16 h-16 rounded-full bg-gradient-to-br from-brand-600 to-brand-800 text-white font-bold text-2xl flex items-center justify-center shadow-md">🔒</div>
+        <h2 class="text-lg font-bold text-brand-900">Вхід керівника</h2>
+        <p class="text-xs text-slate-500">Введіть PIN-код для доступу до головного порталу</p>
+      </div>
+      <form id="managerUnlockForm" class="space-y-3">
+        <input id="managerUnlockPinInput" type="password" required autocomplete="current-password" placeholder="Введіть PIN-код" class="w-full rounded-xl border border-brand-200 px-3.5 py-2.5 text-sm text-center tracking-widest focus:outline-none focus:ring-2 focus:ring-brand-600" />
+        <div id="managerUnlockError" class="hidden text-xs font-semibold text-rose-600 text-center">Невірний PIN-код</div>
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-brand-800 hover:bg-brand-700 text-white text-sm font-semibold shadow-sm transition cursor-pointer">
+          Увійти
+        </button>
+      </form>
+    </div>
+  </div>
+
   <!-- Left Sidebar (Dark Purple) -->
   <aside class="w-full md:w-56 shrink-0 bg-gradient-to-b from-[#1E0B3B] via-[#2A1052] to-[#17072E] border-b md:border-b-0 md:border-r border-[#3F1E78] text-white flex flex-col justify-between">
     <div class="p-3.5 space-y-4">
@@ -151,6 +169,9 @@
           Скинути
         </button>
       </div>
+      <button id="lockPortalBtn" type="button" class="hidden w-full text-center text-[11px] font-semibold text-purple-200 hover:text-white bg-[#2B1255] hover:bg-[#3A196F] py-1.5 rounded-lg border border-[#4E288F] transition cursor-pointer">
+        🔒 Заблокувати вхід
+      </button>
     </div>
   </aside>
 
@@ -327,6 +348,7 @@
           <select id="plansStatusFilter" class="rounded-lg border border-brand-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-brand-600">
             <option value="">Усі статуси</option>
             <option value="planned">Заплановано</option>
+            <option value="overdue">⚠ Не в табелі (минулі)</option>
             <option value="done">Проведено (в табелі)</option>
             <option value="rescheduled">Перенесено</option>
           </select>
@@ -339,22 +361,26 @@
       </div>
 
       <!-- KPI strip -->
-      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div class="grid grid-cols-2 lg:grid-cols-5 gap-3">
         <div class="bg-white rounded-xl p-3.5 shadow-xs border border-brand-200">
           <div class="text-xs font-medium text-slate-500">Усього в плані</div>
-          <div id="plansKpiTotal" class="text-xl font-bold text-brand-800 mt-0.5 tabular-nums">0 ур. (0 год)</div>
+          <div id="plansKpiTotal" class="text-lg font-bold text-brand-800 mt-0.5 tabular-nums">0 ур. (0 год)</div>
         </div>
         <div class="bg-white rounded-xl p-3.5 shadow-xs border border-emerald-200">
           <div class="text-xs font-medium text-slate-500">Проведено (в табелі)</div>
-          <div id="plansKpiDone" class="text-xl font-bold text-emerald-700 mt-0.5 tabular-nums">0 ур. (0 год)</div>
+          <div id="plansKpiDone" class="text-lg font-bold text-emerald-700 mt-0.5 tabular-nums">0 ур. (0 год)</div>
         </div>
         <div class="bg-white rounded-xl p-3.5 shadow-xs border border-indigo-200">
           <div class="text-xs font-medium text-slate-500">Очікується провести</div>
-          <div id="plansKpiPending" class="text-xl font-bold text-indigo-700 mt-0.5 tabular-nums">0 ур. (0 год)</div>
+          <div id="plansKpiPending" class="text-lg font-bold text-indigo-700 mt-0.5 tabular-nums">0 ур. (0 год)</div>
+        </div>
+        <div class="bg-amber-50/50 rounded-xl p-3.5 shadow-xs border border-amber-300">
+          <div class="text-xs font-semibold text-amber-800">⚠ Не в табелі (минулі)</div>
+          <div id="plansKpiOverdue" class="text-lg font-bold text-amber-800 mt-0.5 tabular-nums">0 ур. (0 год)</div>
         </div>
         <div class="bg-white rounded-xl p-3.5 shadow-xs border border-rose-200">
           <div class="text-xs font-medium text-slate-500">Перенесено</div>
-          <div id="plansKpiResched" class="text-xl font-bold text-rose-700 mt-0.5 tabular-nums">0 ур.</div>
+          <div id="plansKpiResched" class="text-lg font-bold text-rose-700 mt-0.5 tabular-nums">0 ур.</div>
         </div>
       </div>
 
@@ -364,6 +390,7 @@
           <span>Натисніть на будь-який день, щоб переглянути детальний розклад</span>
           <div class="flex flex-wrap items-center gap-3">
             <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-indigo-500"></span> Заплановано</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span> Не в табелі (минулі)</span>
             <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> В табелі</span>
             <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span> Перенесено</span>
           </div>
@@ -557,6 +584,15 @@
           <input id="cloudAutoSyncInput" type="checkbox" class="rounded border-brand-300 text-brand-700 focus:ring-brand-600" />
           <span>Автоматично підтягувати дані з Google Таблиці при відкритті порталу</span>
         </label>
+
+        <div class="pt-2 border-t border-brand-100 space-y-1.5">
+          <div class="flex items-center justify-between">
+            <label for="managerPinInput" class="text-xs font-bold text-brand-900">PIN-код керівника (захист головного сайту)</label>
+            <span class="text-[11px] text-slate-400">Порожньо = без пароля</span>
+          </div>
+          <input id="managerPinInput" type="text" maxlength="20" placeholder="Наприклад: 1234" class="w-full rounded-lg border border-brand-200 px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-brand-600" />
+          <p class="text-[11px] text-slate-400">Після збереження натисніть «↑ В хмару», щоб пароль діяв на всіх пристроях.</p>
+        </div>
 
         <div class="pt-2 border-t border-brand-100 space-y-2">
           <div class="flex items-center justify-between">
@@ -1477,6 +1513,8 @@
       document.getElementById('cloudAutoSyncInput').checked = state.cloudSync ? state.cloudSync.autoSync !== false : true;
       const teachers = getUniqueTeachers();
       const pins = state.teacherPins || {};
+      const mPinInp = document.getElementById('managerPinInput');
+      if (mPinInp) mPinInp.value = pins['__MANAGER_PIN__'] || '';
       const container = document.getElementById('teacherPinsList');
       if (teachers.length === 0) {
         container.innerHTML = '<div class="text-xs text-slate-400">Спочатку додайте викладачів у Базу Учнів.</div>';
@@ -1523,6 +1561,7 @@
           state.teacherPlans = data.plans;
         }
         saveState();
+        if (typeof window.checkManagerLock === 'function') window.checkManagerLock();
         switchTab(state.activeTab);
         showToast('Дані підтягнуто з Google Таблиці!', 'success');
       } catch (err) {
@@ -1589,12 +1628,18 @@
       return String(eh).padStart(2, '0') + ':' + String(em).padStart(2, '0');
     }
 
+    function getTodayLocalStr() {
+      const now = new Date();
+      return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    }
+
     function getFilteredMonthLessons() {
       const year = state.year;
       const month = state.activeMonth;
       const prefix = `${year}-${String(month + 1).padStart(2, '0')}-`;
       const tFilter = document.getElementById('plansTeacherFilter')?.value || '';
       const sFilter = document.getElementById('plansStatusFilter')?.value || '';
+      const todayStr = getTodayLocalStr();
       const allPlans = state.teacherPlans || {};
       const byDate = {};
       const flat = [];
@@ -1606,9 +1651,13 @@
           if (!dateStr.startsWith(prefix)) return;
           const items = Array.isArray(tPlans[dateStr]) ? tPlans[dateStr] : [];
           items.forEach(item => {
-            const status = item.rescheduledFrom ? 'rescheduled' : (item.done ? 'done' : 'planned');
-            if (sFilter && status !== sFilter) return;
-            const enriched = { ...item, teacherName, dateStr, status };
+            const isOverdue = !item.rescheduledFrom && !item.done && dateStr < todayStr;
+            const status = item.rescheduledFrom ? 'rescheduled' : (item.done ? 'done' : (isOverdue ? 'overdue' : 'planned'));
+            if (sFilter) {
+              if (sFilter === 'planned' && status !== 'planned' && status !== 'overdue') return;
+              if (sFilter !== 'planned' && status !== sFilter) return;
+            }
+            const enriched = { ...item, teacherName, dateStr, status, isOverdue };
             if (!byDate[dateStr]) byDate[dateStr] = [];
             byDate[dateStr].push(enriched);
             flat.push(enriched);
@@ -1642,6 +1691,9 @@
           } else if (item.done) {
             badge = '<span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">✓ В табелі</span>';
             cardCls = 'bg-emerald-50/70 border-emerald-200';
+          } else if (item.isOverdue) {
+            badge = '<span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300">⚠ Не в табелі</span>';
+            cardCls = 'bg-amber-50/80 border-amber-300';
           }
           return `
             <div class="p-3 rounded-xl border ${cardCls} flex items-start justify-between gap-3">
@@ -1700,7 +1752,7 @@
       }
 
       const { byDate, flat } = getFilteredMonthLessons();
-      let totalCnt = 0, totalHrs = 0, doneCnt = 0, doneHrs = 0, pendCnt = 0, pendHrs = 0, reschedCnt = 0;
+      let totalCnt = 0, totalHrs = 0, doneCnt = 0, doneHrs = 0, pendCnt = 0, pendHrs = 0, overdueCnt = 0, overdueHrs = 0, reschedCnt = 0;
       flat.forEach(item => {
         const h = parseFloat(item.hours) || 0;
         if (item.rescheduledFrom) {
@@ -1709,6 +1761,7 @@
           totalCnt++;
           totalHrs += h;
           if (item.done) { doneCnt++; doneHrs += h; }
+          else if (item.isOverdue) { overdueCnt++; overdueHrs += h; }
           else { pendCnt++; pendHrs += h; }
         }
       });
@@ -1716,6 +1769,7 @@
       document.getElementById('plansKpiTotal').textContent = `${totalCnt} ур. (${Number(totalHrs.toFixed(2))} год)`;
       document.getElementById('plansKpiDone').textContent = `${doneCnt} ур. (${Number(doneHrs.toFixed(2))} год)`;
       document.getElementById('plansKpiPending').textContent = `${pendCnt} ур. (${Number(pendHrs.toFixed(2))} год)`;
+      document.getElementById('plansKpiOverdue').textContent = `${overdueCnt} ур. (${Number(overdueHrs.toFixed(2))} год)`;
       document.getElementById('plansKpiResched').textContent = `${reschedCnt} ур.`;
 
       if (viewMode === 'calendar') {
@@ -1740,9 +1794,10 @@
           const pills = items.slice(0, 4).map(it => {
             const cls = it.rescheduledFrom
               ? 'bg-rose-100 text-rose-800 border-rose-200'
-              : (it.done ? 'bg-emerald-100 text-emerald-800 border-emerald-200' : 'bg-indigo-100 text-indigo-800 border-indigo-200');
+              : (it.done ? 'bg-emerald-100 text-emerald-800 border-emerald-200' : (it.isOverdue ? 'bg-amber-100 text-amber-900 border-amber-300 font-semibold' : 'bg-indigo-100 text-indigo-800 border-indigo-200'));
             const tShort = (it.teacherName || '').split(' ')[0];
-            return `<div class="text-[10px] leading-tight px-1.5 py-0.5 rounded border truncate ${cls}" title="${escapeHtml((it.startTime || '') + ' ' + it.teacherName + ' — ' + it.studentName)}">${escapeHtml(it.startTime || '')} ${escapeHtml(tShort)} · ${escapeHtml(it.studentName || '')}</div>`;
+            const prefixIcon = it.isOverdue ? '⚠ ' : '';
+            return `<div class="text-[10px] leading-tight px-1.5 py-0.5 rounded border truncate ${cls}" title="${escapeHtml((it.startTime || '') + ' ' + it.teacherName + ' — ' + it.studentName)}">${prefixIcon}${escapeHtml(it.startTime || '')} ${escapeHtml(tShort)} · ${escapeHtml(it.studentName || '')}</div>`;
           }).join('');
           const more = items.length > 4 ? `<div class="text-[10px] font-semibold text-brand-700 px-1">+ ще ${items.length - 4}</div>` : '';
           html += `
@@ -1779,6 +1834,9 @@
             } else if (item.done) {
               badge = '<span class="inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">✓ В табелі</span>';
               rowCls = 'bg-emerald-50/30';
+            } else if (item.isOverdue) {
+              badge = '<span class="inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300">⚠ Не в табелі</span>';
+              rowCls = 'bg-amber-50/60';
             }
             return `
               <tr class="${rowCls}">
@@ -2220,9 +2278,17 @@
           const val = inp.value.trim();
           if (val) pins[inp.dataset.pinTeacher] = val;
         });
+        const mPin = (document.getElementById('managerPinInput')?.value || '').trim();
+        if (mPin) {
+          pins['__MANAGER_PIN__'] = mPin;
+          try { sessionStorage.setItem('tabel_urokiv_mgr_unlocked', mPin); } catch (err) {}
+        } else {
+          try { sessionStorage.removeItem('tabel_urokiv_mgr_unlocked'); } catch (err) {}
+        }
         state.teacherPins = pins;
         saveState();
         updateCloudStatusBadge();
+        if (typeof window.checkManagerLock === 'function') window.checkManagerLock();
         closeCloudModal();
         showToast('Налаштування хмари збережено', 'success');
       });
@@ -2276,7 +2342,47 @@
         }
       } catch (e) {}
     })();
+    function checkManagerLock() {
+      const mPin = (state.teacherPins && state.teacherPins['__MANAGER_PIN__'] || '').trim();
+      const lockScreen = document.getElementById('managerLockScreen');
+      const lockBtn = document.getElementById('lockPortalBtn');
+      if (lockBtn) {
+        if (mPin) lockBtn.classList.remove('hidden');
+        else lockBtn.classList.add('hidden');
+      }
+      if (!lockScreen) return;
+      let unlockedVal = '';
+      try { unlockedVal = sessionStorage.getItem('tabel_urokiv_mgr_unlocked') || ''; } catch (e) {}
+      if (mPin && unlockedVal !== mPin) {
+        lockScreen.classList.remove('hidden');
+      } else {
+        lockScreen.classList.add('hidden');
+      }
+    }
+    window.checkManagerLock = checkManagerLock;
+
+    document.getElementById('managerUnlockForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const entered = document.getElementById('managerUnlockPinInput').value.trim();
+      const expected = (state.teacherPins && state.teacherPins['__MANAGER_PIN__'] || '').trim();
+      const errEl = document.getElementById('managerUnlockError');
+      if (!expected || entered === expected) {
+        try { sessionStorage.setItem('tabel_urokiv_mgr_unlocked', expected); } catch (err) {}
+        errEl.classList.add('hidden');
+        document.getElementById('managerUnlockPinInput').value = '';
+        checkManagerLock();
+      } else {
+        errEl.classList.remove('hidden');
+      }
+    });
+
+    document.getElementById('lockPortalBtn').addEventListener('click', () => {
+      try { sessionStorage.removeItem('tabel_urokiv_mgr_unlocked'); } catch (err) {}
+      checkManagerLock();
+    });
+
     initEvents();
+    checkManagerLock();
     renderPortalProfile();
     updateCloudStatusBadge();
     switchTab(state.activeTab || 'summary');
