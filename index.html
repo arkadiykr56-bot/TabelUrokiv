@@ -502,52 +502,8 @@
           autoSync: true
         },
         teacherPins: {},
-        students: [
-          {
-            id: 'stu_1',
-            name: 'Ситник Софія',
-            subject: 'Українська мова',
-            teacher: 'Стеха С.О',
-            teacherRate: 210,
-            studentRate: 340,
-            status: 'Активний',
-            note: ''
-          },
-          {
-            id: 'stu_2',
-            name: 'Малишко Злата',
-            subject: 'Українська мова(НМТ)',
-            teacher: 'Стеха С.О',
-            teacherRate: 260,
-            studentRate: 390,
-            status: 'Активний',
-            note: ''
-          }
-        ],
-        timesheets: {
-          '2026-0': [
-            {
-              rowId: 'row_init_1',
-              studentId: 'stu_1',
-              studentName: 'Ситник Софія',
-              subject: 'Українська мова',
-              teacher: 'Стеха С.О',
-              teacherRate: 210,
-              studentRate: 340,
-              days: {}
-            },
-            {
-              rowId: 'row_init_2',
-              studentId: 'stu_2',
-              studentName: 'Малишко Злата',
-              subject: 'Українська мова(НМТ)',
-              teacher: 'Стеха С.О',
-              teacherRate: 260,
-              studentRate: 390,
-              days: {}
-            }
-          ]
-        }
+        students: [],
+        timesheets: {}
       };
     }
 
@@ -1431,13 +1387,7 @@
       }
     }
 
-    async function pushToCloud() {
-      const apiUrl = (state.cloudSync && state.cloudSync.apiUrl || '').trim();
-      if (!apiUrl) {
-        showToast('Спочатку вкажіть URL Google Apps Script', 'error');
-        openCloudModal();
-        return;
-      }
+    async function executePushToCloud(apiUrl) {
       const btn = document.getElementById('pushCloudBtn');
       if (btn) btn.disabled = true;
       try {
@@ -1456,8 +1406,28 @@
       } catch (err) {
         showToast('Помилка відправки: ' + err.message, 'error');
       } finally {
-        btn.disabled = false;
+        if (btn) btn.disabled = false;
       }
+    }
+
+    function pushToCloud() {
+      const apiUrl = (state.cloudSync && state.cloudSync.apiUrl || '').trim();
+      if (!apiUrl) {
+        showToast('Спочатку вкажіть URL Google Apps Script', 'error');
+        openCloudModal();
+        return;
+      }
+      const hasStudents = Array.isArray(state.students) && state.students.length > 0;
+      const hasTimesheets = state.timesheets && Object.values(state.timesheets).some(rows => Array.isArray(rows) && rows.length > 0);
+      if (!hasStudents && !hasTimesheets) {
+        openConfirm(
+          'Увага! Портал зараз порожній',
+          'У вас 0 учнів і 0 записів у табелі. Якщо продовжити, усі дані в Google Таблиці буде перезаписано порожніми! Можливо, ви хотіли натиснути «↓ Підтягнути»?',
+          () => executePushToCloud(apiUrl)
+        );
+        return;
+      }
+      executePushToCloud(apiUrl);
     }
 
     // --- EVENT LISTENERS ---
