@@ -384,10 +384,31 @@
       }
     }
 
-    function saveTeacherPlans() {
+    let plansSyncTimer = null;
+
+    async function syncTeacherPlansToCloud() {
+      if (!session.apiUrl || !session.teacher) return;
+      try {
+        await fetch(session.apiUrl, {
+          method: 'POST',
+          body: JSON.stringify({
+            action: 'saveTeacherPlans',
+            teacher: session.teacher,
+            pin: session.pin || '',
+            plans: session.dailyPlans || {}
+          })
+        });
+      } catch (e) {}
+    }
+
+    function saveTeacherPlans(skipCloudSync = false) {
       try {
         localStorage.setItem(getPlansStorageKey(), JSON.stringify(session.dailyPlans || {}));
       } catch (e) {}
+      if (!skipCloudSync) {
+        clearTimeout(plansSyncTimer);
+        plansSyncTimer = setTimeout(() => { syncTeacherPlansToCloud(); }, 400);
+      }
     }
 
     function getPortalApiFromLocalStorage() {
@@ -547,6 +568,12 @@
       session.teacher = data.teacher;
       session.pin = pin;
       loadTeacherPlans();
+      if (data.plans && typeof data.plans === 'object' && Object.keys(data.plans).length > 0) {
+        session.dailyPlans = data.plans;
+        saveTeacherPlans(true);
+      } else if (session.dailyPlans && Object.keys(session.dailyPlans).length > 0) {
+        syncTeacherPlansToCloud();
+      }
       session.students = data.students || [];
       session.timesheets = data.timesheets || {};
       session.dirtyMonths = {};
