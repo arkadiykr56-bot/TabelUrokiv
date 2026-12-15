@@ -560,7 +560,7 @@
         const res = await fetch(`${apiUrl}?action=getTeacherList`);
         const data = await res.json();
         if (!data.ok) throw new Error(data.error || 'Помилка завантаження');
-        const list = data.teachers || [];
+        const list = (data.teachers || []).filter(t => t && t !== '__MANAGER_PIN__');
         const dl = document.getElementById('teacherListDatalist');
         dl.innerHTML = list.map(t => `<option value="${escapeHtml(t)}"></option>`).join('');
         const sel = document.getElementById('teacherSelectDropdown');
@@ -940,6 +940,10 @@
             title = `Перенесено на ${it.rescheduledTo}: ${title}`;
           } else if (it.done) {
             pillCls = 'bg-emerald-100 text-emerald-800';
+          } else if (dateStr < todayStr) {
+            pillCls = 'bg-amber-100 text-amber-900 border border-amber-300 font-semibold';
+            label = `⚠ ${label}`;
+            title = `Не перенесено в табель: ${title}`;
           }
           return `<div class="text-[10px] leading-tight px-1.5 py-0.5 rounded truncate ${pillCls}" title="${escapeHtml(title)}">${escapeHtml(label)}</div>`;
         }).join('');
@@ -993,7 +997,8 @@
       }
       container.innerHTML = items.map(it => {
         const isResched = Boolean(it.rescheduledTo);
-        const cardCls = isResched ? 'border-rose-300 bg-rose-50/80' : 'border-brand-200 bg-brand-50/40';
+        const isOverdue = !isResched && !it.done && activePlanDate < getTodayLocalStr();
+        const cardCls = isResched ? 'border-rose-300 bg-rose-50/80' : (isOverdue ? 'border-amber-300 bg-amber-50/75' : 'border-brand-200 bg-brand-50/40');
         return `
         <div class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl border ${cardCls}">
           <div class="min-w-0 flex-1">
@@ -1002,6 +1007,7 @@
               <span class="text-xs font-semibold ${isResched ? 'text-rose-800' : 'text-brand-800'}">${escapeHtml(it.studentName || '')}</span>
               <span class="text-[11px] text-slate-500">(${fmtNum(parseFloat(it.hours) || 0)} год)</span>
               ${isResched ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 border border-rose-300 font-semibold">Перенесено на ${escapeHtml(it.rescheduledTo)}</span>` : ''}
+              ${isOverdue ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300 font-semibold">⚠ Не в табелі</span>` : ''}
             </div>
             ${it.topic ? `<div class="text-[11px] text-slate-600 mt-0.5">${escapeHtml(it.topic)}</div>` : ''}
           </div>
