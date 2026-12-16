@@ -1301,7 +1301,7 @@
 
       const DAY_START = 7 * 60;
       const DAY_END = 22 * 60;
-      const PX_PER_HOUR = 36;
+      const PX_PER_HOUR = 42;
       const PX_PER_MIN = PX_PER_HOUR / 60;
       const TOTAL_HEIGHT = (DAY_END - DAY_START) * PX_PER_MIN;
       const todayStr = getTodayLocalStr();
@@ -1363,30 +1363,31 @@
           const isOverdue = !isReschedOut && !it.done && ds < todayStr;
           const canDrag = !isReschedOut && !it.done;
 
+          const subjText = it.subject ? escapeHtml(it.subject) : '';
           let cardCls = 'bg-brand-50 border-brand-200 border-l-brand-600 text-brand-950';
-          let subLine = `${fmtNum(parseFloat(it.hours) || 0)} год${it.topic ? ' · ' + escapeHtml(it.topic) : ''}`;
+          let subLine = `${subjText ? subjText + ' · ' : ''}${fmtNum(parseFloat(it.hours) || 0)} год${it.topic ? ' · ' + escapeHtml(it.topic) : ''}`;
           if (isReschedOut) {
             cardCls = 'bg-rose-50 border-rose-200 border-l-rose-500 text-rose-900 opacity-90';
             const [, tm, td] = String(it.rescheduledTo).split('-');
-            subLine = `Перенес. → ${td && tm ? td + '.' + tm : escapeHtml(it.rescheduledTo)}`;
+            subLine = `${subjText ? subjText + ' · ' : ''}Перенес. → ${td && tm ? td + '.' + tm : escapeHtml(it.rescheduledTo)}`;
           } else if (it.done) {
             cardCls = 'bg-emerald-50 border-emerald-200 border-l-emerald-600 text-emerald-950';
-            subLine = `✓ В табелі · ${fmtNum(parseFloat(it.hours) || 0)} год`;
+            subLine = `✓ В табелі${subjText ? ' · ' + subjText : ''} · ${fmtNum(parseFloat(it.hours) || 0)} год`;
           } else if (isOverdue) {
             cardCls = 'bg-amber-50 border-amber-300 border-l-amber-500 text-amber-950';
-            subLine = `⚠ Не в табелі`;
+            subLine = `⚠ Не в табелі${subjText ? ' · ' + subjText : ''}`;
           } else if (isReschedIn) {
             cardCls = 'bg-sky-50 border-sky-300 border-l-sky-600 text-sky-950 ring-1 ring-sky-200';
             const [, fm, fd] = String(it.rescheduledFrom).split('-');
-            subLine = `Перенесено з ${fd && fm ? fd + '.' + fm : escapeHtml(it.rescheduledFrom)}`;
+            subLine = `${subjText ? subjText + ' · ' : ''}Перенес. з ${fd && fm ? fd + '.' + fm : escapeHtml(it.rescheduledFrom)}`;
           }
 
-          const titleAttr = `${it.time}–${endStr} · ${it.studentName || 'Учень'} (${subLine.replace(/<[^>]+>/g, '')})${canDrag ? ' · Перетягніть на інший день або час' : ''}`;
+          const titleAttr = `${it.time}–${endStr} · ${it.studentName || 'Учень'}${it.subject ? ' (' + it.subject + ')' : ''} — ${subLine.replace(/<[^>]+>/g, '')}${canDrag ? ' · Натисніть для редагування або перетягніть' : ''}`;
           lessonsHtml += `
-            <button type="button" data-week-open-date="${escapeHtml(ds)}" ${canDrag ? `draggable="true" data-drag-date="${escapeHtml(ds)}" data-drag-id="${escapeHtml(it.id)}"` : ''} class="absolute left-1 right-1 rounded-md border border-l-[3px] px-1.5 py-0.5 text-left overflow-hidden shadow-2xs hover:brightness-95 transition ${canDrag ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'} z-10 ${cardCls}" style="top:${topPx}px;height:${heightPx}px" title="${escapeHtml(titleAttr)}">
+            <button type="button" data-week-open-date="${escapeHtml(ds)}" ${canDrag ? `data-week-edit-id="${escapeHtml(it.id)}" draggable="true" data-drag-date="${escapeHtml(ds)}" data-drag-id="${escapeHtml(it.id)}"` : ''} class="absolute left-1 right-1 rounded-md border border-l-[3px] px-1.5 py-0.5 text-left overflow-hidden shadow-2xs hover:brightness-95 transition ${canDrag ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'} z-10 ${cardCls}" style="top:${topPx}px;height:${heightPx}px" title="${escapeHtml(titleAttr)}">
               <div class="text-[9.5px] font-extrabold leading-tight tabular-nums truncate">${escapeHtml(it.time || '')}–${escapeHtml(endStr)}</div>
               <div class="text-[10px] font-bold leading-tight truncate">${escapeHtml(it.studentName || 'Учень')}</div>
-              ${heightPx >= 36 ? `<div class="text-[9px] leading-tight truncate opacity-85">${subLine}</div>` : ''}
+              ${heightPx >= 34 ? `<div class="text-[9px] leading-tight truncate opacity-85">${subLine}</div>` : ''}
             </button>
           `;
         });
@@ -1424,7 +1425,19 @@
       `;
 
       gridEl.querySelectorAll('[data-week-open-date]').forEach(btn => {
-        btn.addEventListener('click', () => openPlanModal(btn.dataset.weekOpenDate));
+        btn.addEventListener('click', () => {
+          const ds = btn.dataset.weekOpenDate;
+          const editId = btn.dataset.weekEditId;
+          openPlanModalForDate(ds);
+          if (editId) {
+            const item = ensureDayPlan(ds).find(x => x.id === editId);
+            if (item && !item.done && !item.rescheduledTo) {
+              populatePlanFormForEdit(item);
+              const formEl = document.getElementById('planForm');
+              if (formEl) formEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+          }
+        });
       });
 
       // Click anywhere inside a free window -> compute exact clicked 15-min slot within [freeStart, freeEnd - 30]
@@ -1442,7 +1455,7 @@
             const snapped = Math.round(rawMins / 15) * 15;
             pickedMins = Math.max(fs, Math.min(fe - 30, snapped));
           }
-          openPlanModal(ds);
+          openPlanModalForDate(ds);
           document.getElementById('planTimeInput').value = minutesToTime(pickedMins);
           updatePlanEndTimePreviews();
           checkAndDisplayPlanConflict();
