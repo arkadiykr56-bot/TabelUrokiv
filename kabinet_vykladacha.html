@@ -82,22 +82,12 @@
       <form id="loginForm" class="space-y-3.5">
         <div>
           <label for="apiUrlInput" class="block text-xs font-semibold text-slate-700 mb-1">Посилання на базу (Google Apps Script URL) *</label>
-          <div class="flex gap-1.5">
-            <input id="apiUrlInput" type="url" required placeholder="https://script.google.com/macros/s/.../exec" class="flex-1 rounded-lg border border-brand-200 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-brand-600" />
-            <button id="loadTeachersBtn" type="button" class="px-2.5 py-2 rounded-lg bg-brand-100 hover:bg-brand-200 text-brand-900 text-xs font-semibold shrink-0 cursor-pointer" title="Завантажити список викладачів із бази">
-              Оновити
-            </button>
-          </div>
+          <input id="apiUrlInput" type="url" required placeholder="https://script.google.com/macros/s/.../exec" class="w-full rounded-lg border border-brand-200 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-brand-600" />
         </div>
 
         <div>
-          <label for="teacherSelectDropdown" class="block text-xs font-semibold text-slate-700 mb-1">Оберіть себе зі списку (або введіть нижче)</label>
-          <select id="teacherSelectDropdown" class="w-full rounded-lg border border-brand-200 bg-white px-3 py-2 text-sm font-semibold text-brand-900 focus:outline-none focus:ring-2 focus:ring-brand-600 mb-2">
-            <option value="">— Натисніть «Оновити» вище для списку —</option>
-          </select>
           <label for="teacherNameInput" class="block text-xs font-semibold text-slate-700 mb-1">Ваше ПІБ *</label>
-          <input id="teacherNameInput" type="text" list="teacherListDatalist" required placeholder="Наприклад: Стеха С.О" class="w-full rounded-lg border border-brand-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-600" />
-          <datalist id="teacherListDatalist"></datalist>
+          <input id="teacherNameInput" type="text" required placeholder="Наприклад: Мельник О.В" class="w-full rounded-lg border border-brand-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-600" />
         </div>
 
         <div>
@@ -741,32 +731,6 @@
         if (!isNaN(v) && v > 0) sum += v;
       }
       return sum;
-    }
-
-    async function fetchTeacherList(silent = false) {
-      const apiUrl = document.getElementById('apiUrlInput').value.trim();
-      if (!apiUrl) {
-        if (!silent) showToast('Вставте посилання на Google Apps Script', 'error');
-        return;
-      }
-      try {
-        const res = await fetch(`${apiUrl}?action=getTeacherList`);
-        const data = await res.json();
-        if (!data.ok) throw new Error(data.error || 'Помилка завантаження');
-        const list = (data.teachers || []).filter(t => t && t !== '__MANAGER_PIN__');
-        const dl = document.getElementById('teacherListDatalist');
-        dl.innerHTML = list.map(t => `<option value="${escapeHtml(t)}"></option>`).join('');
-        const sel = document.getElementById('teacherSelectDropdown');
-        if (sel) {
-          sel.innerHTML = '<option value="">— Оберіть викладача зі списку —</option>' +
-            list.map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join('');
-          const cur = document.getElementById('teacherNameInput').value.trim();
-          if (cur && list.includes(cur)) sel.value = cur;
-        }
-        if (!silent) showToast(`Знайдено викладачів: ${list.length}`, 'success');
-      } catch (err) {
-        if (!silent) showToast('Не вдалося завантажити список: ' + err.message, 'error');
-      }
     }
 
     async function loadTeacherWorkspace(apiUrl, teacher, pin) {
@@ -1806,13 +1770,7 @@
         });
       }
 
-      document.getElementById('loadTeachersBtn').addEventListener('click', () => fetchTeacherList(false));
-      document.getElementById('teacherSelectDropdown').addEventListener('change', e => {
-        if (e.target.value) document.getElementById('teacherNameInput').value = e.target.value;
-      });
-      loadSharedConfig().finally(() => {
-        if (session.apiUrl) fetchTeacherList(true);
-      });
+      loadSharedConfig();
 
       document.getElementById('loginForm').addEventListener('submit', async e => {
         e.preventDefault();
