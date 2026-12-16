@@ -371,6 +371,7 @@
           <div class="inline-flex rounded-lg border border-brand-200 overflow-hidden bg-brand-50 p-0.5">
             <button id="plansViewCalBtn" type="button" class="px-2.5 py-1 text-xs font-semibold rounded-md bg-brand-600 text-white transition cursor-pointer">Календар</button>
             <button id="plansViewListBtn" type="button" class="px-2.5 py-1 text-xs font-semibold rounded-md text-brand-800 hover:bg-white transition cursor-pointer">Список</button>
+            <button id="plansViewDayBtn" type="button" class="px-2.5 py-1 text-xs font-semibold rounded-md text-brand-800 hover:bg-white transition cursor-pointer">По викладачах (день)</button>
           </div>
           <button id="plansRefreshCloudBtn" type="button" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition cursor-pointer">↻ Оновити</button>
         </div>
@@ -435,6 +436,27 @@
             <tbody id="plansListTableBody" class="divide-y divide-brand-100 bg-white"></tbody>
           </table>
         </div>
+      </div>
+
+      <!-- Day Teachers Grid View (07:00-22:00) -->
+      <div id="plansDayTeachersWrap" class="hidden bg-white rounded-xl p-4 shadow-xs border border-brand-200 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2.5">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button id="plansDayPrevBtn" type="button" class="px-2.5 py-1.5 rounded-lg border border-brand-200 text-brand-800 hover:bg-brand-50 text-xs font-semibold cursor-pointer">←</button>
+            <input id="plansDayDateInput" type="date" class="rounded-lg border border-brand-200 px-2.5 py-1.5 text-xs font-bold text-brand-900 bg-white focus:outline-none focus:ring-2 focus:ring-brand-600" />
+            <button id="plansDayNextBtn" type="button" class="px-2.5 py-1.5 rounded-lg border border-brand-200 text-brand-800 hover:bg-brand-50 text-xs font-semibold cursor-pointer">→</button>
+            <button id="plansDayTodayBtn" type="button" class="px-2.5 py-1.5 rounded-lg bg-brand-100 hover:bg-brand-200 text-brand-900 text-xs font-semibold transition cursor-pointer">Сьогодні</button>
+          </div>
+          <div class="flex flex-wrap items-center gap-3 text-[11px] font-semibold">
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-emerald-500 inline-block"></span> ✓ В табелі</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-brand-600 inline-block"></span> Заплановано</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-sky-500 inline-block"></span> Перенесений</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-amber-400 inline-block"></span> ⚠ Не в табелі</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-rose-500 inline-block"></span> Перенесено з</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-emerald-50 border border-dashed border-emerald-400 inline-block"></span> Вільно (перерва 15 хв)</span>
+          </div>
+        </div>
+        <div id="plansDayTeachersGrid" class="overflow-x-auto"></div>
       </div>
     </section>
 
@@ -1761,13 +1783,15 @@
           if (!dateStr.startsWith(prefix)) return;
           const items = Array.isArray(tPlans[dateStr]) ? tPlans[dateStr] : [];
           items.forEach(item => {
-            const isOverdue = !item.rescheduledFrom && !item.done && dateStr < todayStr;
-            const status = item.rescheduledFrom ? 'rescheduled' : (item.done ? 'done' : (isOverdue ? 'overdue' : 'planned'));
+            const startTime = item.time || item.startTime || '';
+            const isResched = Boolean(item.rescheduledTo || item.rescheduledFrom);
+            const isOverdue = !isResched && !item.done && dateStr < todayStr;
+            const status = isResched ? 'rescheduled' : (item.done ? 'done' : (isOverdue ? 'overdue' : 'planned'));
             if (sFilter) {
               if (sFilter === 'planned' && status !== 'planned' && status !== 'overdue') return;
               if (sFilter !== 'planned' && status !== sFilter) return;
             }
-            const enriched = { ...item, teacherName, dateStr, status, isOverdue };
+            const enriched = { ...item, startTime, isResched, teacherName, dateStr, status, isOverdue };
             if (!byDate[dateStr]) byDate[dateStr] = [];
             byDate[dateStr].push(enriched);
             flat.push(enriched);
@@ -1795,8 +1819,8 @@
           const timeRange = endT ? `${item.startTime}–${endT}` : (item.startTime || '—');
           let badge = '<span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800">Заплановано</span>';
           let cardCls = 'bg-slate-50 border-brand-200';
-          if (item.rescheduledFrom) {
-            badge = `<span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-rose-100 text-rose-800">Перенесено на ${escapeHtml(item.rescheduledTo || '')}</span>`;
+          if (item.isResched) {
+            badge = `<span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-rose-100 text-rose-800">Перенесено на ${escapeHtml(item.rescheduledTo || item.rescheduledFrom || '')}</span>`;
             cardCls = 'bg-rose-50/80 border-rose-200';
           } else if (item.done) {
             badge = '<span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">✓ В табелі</span>';
@@ -1847,25 +1871,24 @@
       const viewMode = state.plansViewMode || 'calendar';
       const calBtn = document.getElementById('plansViewCalBtn');
       const listBtn = document.getElementById('plansViewListBtn');
+      const dayBtn = document.getElementById('plansViewDayBtn');
       const calWrap = document.getElementById('plansCalendarWrap');
       const listWrap = document.getElementById('plansListWrap');
-      if (viewMode === 'calendar') {
-        calBtn.className = 'px-2.5 py-1 text-xs font-semibold rounded-md bg-brand-600 text-white transition cursor-pointer';
-        listBtn.className = 'px-2.5 py-1 text-xs font-semibold rounded-md text-brand-800 hover:bg-white transition cursor-pointer';
-        calWrap.classList.remove('hidden');
-        listWrap.classList.add('hidden');
-      } else {
-        listBtn.className = 'px-2.5 py-1 text-xs font-semibold rounded-md bg-brand-600 text-white transition cursor-pointer';
-        calBtn.className = 'px-2.5 py-1 text-xs font-semibold rounded-md text-brand-800 hover:bg-white transition cursor-pointer';
-        listWrap.classList.remove('hidden');
-        calWrap.classList.add('hidden');
-      }
+      const dayWrap = document.getElementById('plansDayTeachersWrap');
+      const inactiveCls = 'px-2.5 py-1 text-xs font-semibold rounded-md text-brand-800 hover:bg-white transition cursor-pointer';
+      const activeCls = 'px-2.5 py-1 text-xs font-semibold rounded-md bg-brand-600 text-white transition cursor-pointer';
+      calBtn.className = viewMode === 'calendar' ? activeCls : inactiveCls;
+      listBtn.className = viewMode === 'list' ? activeCls : inactiveCls;
+      dayBtn.className = viewMode === 'day' ? activeCls : inactiveCls;
+      calWrap.classList.toggle('hidden', viewMode !== 'calendar');
+      listWrap.classList.toggle('hidden', viewMode !== 'list');
+      dayWrap.classList.toggle('hidden', viewMode !== 'day');
 
       const { byDate, flat } = getFilteredMonthLessons();
       let totalCnt = 0, totalHrs = 0, doneCnt = 0, doneHrs = 0, pendCnt = 0, pendHrs = 0, overdueCnt = 0, overdueHrs = 0, reschedCnt = 0;
       flat.forEach(item => {
         const h = parseFloat(item.hours) || 0;
-        if (item.rescheduledFrom) {
+        if (item.isResched) {
           reschedCnt++;
         } else {
           totalCnt++;
@@ -1902,7 +1925,7 @@
           const isToday = dateStr === todayStr;
           const borderCls = isToday ? 'border-brand-600 ring-2 ring-brand-200 bg-brand-50/30' : 'border-brand-100 bg-white hover:border-brand-300';
           const pills = items.slice(0, 4).map(it => {
-            const cls = it.rescheduledFrom
+            const cls = it.isResched
               ? 'bg-rose-100 text-rose-800 border-rose-200'
               : (it.done ? 'bg-emerald-100 text-emerald-800 border-emerald-200' : (it.isOverdue ? 'bg-amber-100 text-amber-900 border-amber-300 font-semibold' : 'bg-indigo-100 text-indigo-800 border-indigo-200'));
             const tShort = (it.teacherName || '').split(' ')[0];
@@ -1938,8 +1961,8 @@
             const [yy, mm, dd] = item.dateStr.split('-');
             let badge = '<span class="inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800">Заплановано</span>';
             let rowCls = 'hover:bg-brand-50/40';
-            if (item.rescheduledFrom) {
-              badge = `<span class="inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full bg-rose-100 text-rose-800">Перенесено на ${escapeHtml(item.rescheduledTo || '')}</span>`;
+            if (item.isResched) {
+              badge = `<span class="inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full bg-rose-100 text-rose-800">Перенесено на ${escapeHtml(item.rescheduledTo || item.rescheduledFrom || '')}</span>`;
               rowCls = 'bg-rose-50/40';
             } else if (item.done) {
               badge = '<span class="inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">✓ В табелі</span>';
@@ -1962,6 +1985,196 @@
           }).join('');
         }
       }
+
+      if (viewMode === 'day') {
+        renderManagerDayTeachersGrid();
+      }
+    }
+
+    function timeStrToMins(str) {
+      const m = String(str || '').trim().match(/^(\d{1,2}):(\d{2})$/);
+      if (!m) return null;
+      return parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
+    }
+
+    function minsToTimeStr(mins) {
+      const h = Math.floor(mins / 60);
+      const m = mins % 60;
+      return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+    }
+
+    function renderManagerDayTeachersGrid() {
+      const gridEl = document.getElementById('plansDayTeachersGrid');
+      const dateInp = document.getElementById('plansDayDateInput');
+      if (!gridEl || !dateInp) return;
+      const todayStr = getTodayLocalStr();
+      if (!dateInp.value) dateInp.value = todayStr;
+      const dateStr = dateInp.value;
+
+      const tFilter = document.getElementById('plansTeacherFilter')?.value || '';
+      const sFilter = document.getElementById('plansStatusFilter')?.value || '';
+      const tSet = new Set(Object.keys(state.teacherPlans || {}));
+      getUniqueTeachers().forEach(t => tSet.add(t));
+      let teachers = Array.from(tSet).filter(Boolean).sort((a, b) => a.localeCompare(b, 'uk'));
+      if (tFilter) teachers = teachers.filter(t => t === tFilter);
+
+      if (teachers.length === 0) {
+        gridEl.innerHTML = '<div class="text-sm text-slate-400 text-center py-8">Немає викладачів для відображення</div>';
+        return;
+      }
+
+      const DAY_START = 7 * 60;
+      const DAY_END = 22 * 60;
+      const BUFFER_MINS = 15;
+      const PX_PER_HOUR = 36;
+      const PX_PER_MIN = PX_PER_HOUR / 60;
+      const TOTAL_HEIGHT = (DAY_END - DAY_START) * PX_PER_MIN;
+
+      let headersHtml = `<div class="bg-[#1E0B3B] text-purple-200 px-2 py-2 text-center text-[11px] font-bold">Час</div>`;
+      const allDayLessonsForModal = [];
+
+      const teacherData = teachers.map(tName => {
+        const rawItems = ((state.teacherPlans || {})[tName] || {})[dateStr] || [];
+        const items = (Array.isArray(rawItems) ? rawItems : []).map(it => {
+          const startTime = it.time || it.startTime || '';
+          const isReschedOut = Boolean(it.rescheduledTo);
+          const isReschedIn = Boolean(it.rescheduledFrom);
+          const isOverdue = !isReschedOut && !it.done && dateStr < todayStr;
+          const status = isReschedOut ? 'rescheduled' : (it.done ? 'done' : (isOverdue ? 'overdue' : 'planned'));
+          return { ...it, startTime, isReschedOut, isReschedIn, isOverdue, status, teacherName: tName, dateStr };
+        });
+
+        const visibleItems = items.filter(it => {
+          if (!sFilter) return true;
+          if (sFilter === 'planned') return it.status === 'planned' || it.status === 'overdue';
+          return it.status === sFilter;
+        });
+
+        visibleItems.forEach(it => allDayLessonsForModal.push(it));
+
+        const activeCount = items.filter(it => !it.isReschedOut).length;
+        const activeHours = items.filter(it => !it.isReschedOut).reduce((s, it) => s + (parseFloat(it.hours) || 0), 0);
+        headersHtml += `
+          <div class="bg-[#2B1255] text-white px-2 py-1.5 text-center border-l border-[#4E288F]">
+            <div class="text-xs font-bold truncate">${escapeHtml(tName)}</div>
+            <div class="text-[10px] text-purple-200/85 font-medium">${activeCount} ур. · ${fmtNum(activeHours)} год</div>
+          </div>
+        `;
+        return { tName, items, visibleItems };
+      });
+
+      let timeTicksHtml = '';
+      let gridLinesHtml = '';
+      for (let h = 7; h < 22; h++) {
+        const topPx = (h * 60 - DAY_START) * PX_PER_MIN;
+        timeTicksHtml += `<div class="absolute left-0 right-0 border-t border-slate-200 text-[10px] font-semibold text-slate-500 text-right pr-1.5 pt-0.5 tabular-nums" style="top:${topPx}px;height:${PX_PER_HOUR}px">${String(h).padStart(2, '0')}:00</div>`;
+        gridLinesHtml += `<div class="absolute left-0 right-0 border-t border-slate-100 pointer-events-none" style="top:${topPx}px;height:${PX_PER_HOUR}px"></div>`;
+      }
+
+      let colsHtml = '';
+      teacherData.forEach(({ tName, items, visibleItems }) => {
+        let lessonsHtml = '';
+        visibleItems.forEach(it => {
+          const st = timeStrToMins(it.startTime);
+          if (st === null) return;
+          const dur = Math.round((parseFloat(it.hours) || 0) * 60);
+          const visStart = Math.max(DAY_START, st);
+          const visEnd = Math.min(DAY_END, st + dur);
+          if (visEnd <= visStart) return;
+
+          const topPx = (visStart - DAY_START) * PX_PER_MIN;
+          const heightPx = Math.max(26, (visEnd - visStart) * PX_PER_MIN - 2);
+          const endT = calcPlanEndTime(it.startTime, it.hours);
+          const subjText = it.subject ? escapeHtml(it.subject) : '';
+
+          let cls = 'bg-brand-50 border-brand-200 border-l-brand-600 text-brand-950';
+          let subLine = `${subjText ? subjText + ' · ' : ''}${fmtNum(parseFloat(it.hours) || 0)} год`;
+          if (it.isReschedOut) {
+            cls = 'bg-rose-50 border-rose-200 border-l-rose-500 text-rose-900';
+            const [, tm, td] = String(it.rescheduledTo).split('-');
+            subLine = `Перенес. → ${td && tm ? td + '.' + tm : escapeHtml(it.rescheduledTo)}`;
+          } else if (it.done) {
+            cls = 'bg-emerald-50 border-emerald-200 border-l-emerald-600 text-emerald-950';
+            subLine = `✓ В табелі${subjText ? ' · ' + subjText : ''}`;
+          } else if (it.isOverdue) {
+            cls = 'bg-amber-50 border-amber-300 border-l-amber-500 text-amber-950';
+            subLine = `⚠ Не в табелі${subjText ? ' · ' + subjText : ''}`;
+          } else if (it.isReschedIn) {
+            cls = 'bg-sky-50 border-sky-300 border-l-sky-600 text-sky-950';
+            const [, fm, fd] = String(it.rescheduledFrom).split('-');
+            subLine = `Перенес. з ${fd && fm ? fd + '.' + fm : escapeHtml(it.rescheduledFrom)}`;
+          }
+
+          lessonsHtml += `
+            <button type="button" data-mgr-day-open="${escapeHtml(tName)}" class="absolute left-1 right-1 rounded-md border border-l-[3px] px-1.5 py-0.5 text-left overflow-hidden shadow-2xs hover:brightness-95 transition cursor-pointer z-10 ${cls}" style="top:${topPx}px;height:${heightPx}px" title="${escapeHtml(it.startTime + '–' + endT + ' · ' + (it.studentName || 'Учень') + (it.subject ? ' (' + it.subject + ')' : ''))}">
+              <div class="text-[9.5px] font-extrabold leading-tight tabular-nums truncate">${escapeHtml(it.startTime)}–${escapeHtml(endT)}</div>
+              <div class="text-[10px] font-bold leading-tight truncate">${escapeHtml(it.studentName || 'Учень')}</div>
+              ${heightPx >= 36 ? `<div class="text-[9px] leading-tight truncate opacity-85">${subLine}</div>` : ''}
+            </button>
+          `;
+        });
+
+        // Compute free windows for this teacher (ignoring rescheduled-out)
+        const busyMerged = [];
+        items.filter(it => !it.isReschedOut).forEach(it => {
+          const st = timeStrToMins(it.startTime);
+          if (st === null) return;
+          const dur = Math.round((parseFloat(it.hours) || 0) * 60);
+          const bStart = Math.max(DAY_START, st - BUFFER_MINS);
+          const bEnd = Math.min(DAY_END, st + dur + BUFFER_MINS);
+          if (!busyMerged.length || bStart > busyMerged[busyMerged.length - 1][1]) {
+            busyMerged.push([bStart, bEnd]);
+          } else {
+            busyMerged[busyMerged.length - 1][1] = Math.max(busyMerged[busyMerged.length - 1][1], bEnd);
+          }
+        });
+        const freeWindows = [];
+        let cursor = DAY_START;
+        busyMerged.forEach(([bs, be]) => {
+          if (bs - cursor >= 30) freeWindows.push([cursor, bs]);
+          cursor = Math.max(cursor, be);
+        });
+        if (DAY_END - cursor >= 30) freeWindows.push([cursor, DAY_END]);
+
+        let freeHtml = '';
+        freeWindows.forEach(([fs, fe]) => {
+          const topPx = (fs - DAY_START) * PX_PER_MIN + 2;
+          const heightPx = (fe - fs) * PX_PER_MIN - 4;
+          if (heightPx < 22) return;
+          freeHtml += `
+            <div class="absolute left-1 right-1 rounded-md border border-dashed border-emerald-300/90 bg-emerald-50/45 text-emerald-800 px-1.5 flex items-center justify-center text-center pointer-events-none" style="top:${topPx}px;height:${heightPx}px">
+              <span class="text-[9.5px] font-semibold truncate opacity-80">Вільно ${minsToTimeStr(fs)}–${minsToTimeStr(fe)}</span>
+            </div>
+          `;
+        });
+
+        colsHtml += `
+          <div class="relative border-l border-slate-200 bg-white" style="height:${TOTAL_HEIGHT}px">
+            ${gridLinesHtml}
+            ${freeHtml}
+            ${lessonsHtml}
+          </div>
+        `;
+      });
+
+      const minWidth = Math.max(520, 56 + teachers.length * 180);
+      gridEl.innerHTML = `
+        <div class="grid border border-brand-200 rounded-xl overflow-hidden" style="min-width:${minWidth}px; grid-template-columns: 56px repeat(${teachers.length}, minmax(160px, 1fr));">
+          ${headersHtml}
+          <div class="relative bg-slate-50 border-r border-slate-200" style="height:${TOTAL_HEIGHT}px">${timeTicksHtml}</div>
+          ${colsHtml}
+        </div>
+      `;
+
+      gridEl.querySelectorAll('[data-mgr-day-open]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const tName = btn.dataset.mgrDayOpen;
+          const subset = allDayLessonsForModal
+            .filter(x => x.teacherName === tName)
+            .sort((a, b) => (a.startTime || '').localeCompare(b.startTime || ''));
+          openPlanDayViewModal(dateStr, subset);
+        });
+      });
     }
 
     // --- EVENT LISTENERS ---
@@ -2465,6 +2678,30 @@
         saveState();
         renderManagerPlans();
       });
+      document.getElementById('plansViewDayBtn').addEventListener('click', () => {
+        state.plansViewMode = 'day';
+        const dInp = document.getElementById('plansDayDateInput');
+        if (dInp && !dInp.value) dInp.value = getTodayLocalStr();
+        saveState();
+        renderManagerPlans();
+      });
+      document.getElementById('plansDayDateInput').addEventListener('change', () => {
+        if (state.plansViewMode === 'day') renderManagerDayTeachersGrid();
+      });
+      document.getElementById('plansDayTodayBtn').addEventListener('click', () => {
+        document.getElementById('plansDayDateInput').value = getTodayLocalStr();
+        renderManagerDayTeachersGrid();
+      });
+      const shiftMgrDay = delta => {
+        const dInp = document.getElementById('plansDayDateInput');
+        const cur = (dInp && dInp.value) ? dInp.value : getTodayLocalStr();
+        const [y, m, d] = cur.split('-').map(Number);
+        const dt = new Date(y, m - 1, d + delta);
+        dInp.value = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+        renderManagerDayTeachersGrid();
+      };
+      document.getElementById('plansDayPrevBtn').addEventListener('click', () => shiftMgrDay(-1));
+      document.getElementById('plansDayNextBtn').addEventListener('click', () => shiftMgrDay(1));
       document.getElementById('plansRefreshCloudBtn').addEventListener('click', () => pullFromCloud(false));
       document.getElementById('closePlanDayViewBtn').addEventListener('click', () => document.getElementById('planDayViewModal').classList.add('hidden'));
       document.getElementById('closePlanDayViewFooterBtn').addEventListener('click', () => document.getElementById('planDayViewModal').classList.add('hidden'));
