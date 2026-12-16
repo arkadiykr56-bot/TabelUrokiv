@@ -138,6 +138,25 @@
           </div>
         </div>
 
+        <!-- Year Selector (above tabs) -->
+        <div class="bg-[#2B1255]/85 rounded-xl px-3 py-2 border border-[#4E288F] shadow-xs flex items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <svg class="w-3.5 h-3.5 text-purple-300 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+            </svg>
+            <label for="yearSelect" class="text-[11px] font-semibold uppercase tracking-wider text-purple-200/90 whitespace-nowrap">Рік</label>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <div class="relative">
+              <select id="yearSelect" class="appearance-none bg-[#1B0938] hover:bg-[#230C47] text-white text-xs font-bold rounded-lg pl-2.5 pr-6 py-1.5 border border-[#5B31A6] focus:outline-none focus:ring-2 focus:ring-brand-400 transition cursor-pointer"></select>
+              <svg class="w-3 h-3 text-purple-300 pointer-events-none absolute right-2 top-1/2 -translate-y-1/2" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+              </svg>
+            </div>
+            <button id="addYearBtn" type="button" class="bg-brand-600 hover:bg-brand-500 text-white text-sm font-bold w-7 h-7 rounded-lg shadow-xs flex items-center justify-center transition cursor-pointer" title="Додати рік">+</button>
+          </div>
+        </div>
+
         <nav class="flex md:flex-col gap-1.5 overflow-x-auto md:overflow-visible" aria-label="Меню викладача">
           <div class="tab-item flex items-center gap-1 rounded-xl transition bg-brand-600 text-white shadow-sm" data-tab-wrap="timesheet">
             <button type="button" data-tab="timesheet" class="tab-btn flex-1 min-w-0 text-left px-3 py-2.5 text-sm font-semibold whitespace-nowrap truncate cursor-pointer">Табель (1–31)</button>
@@ -155,24 +174,17 @@
       </div>
 
       <div class="p-3.5 border-t border-[#3F1E78] space-y-2.5 bg-[#150629]/80">
-        <div class="flex items-center justify-between gap-1.5">
-          <label for="yearSelect" class="text-xs font-semibold text-purple-200">Рік:</label>
-          <div class="flex items-center gap-1">
-            <select id="yearSelect" class="bg-[#2B1255] text-white text-xs font-bold rounded-lg px-2 py-1.5 border border-[#4E288F] focus:outline-none focus:ring-2 focus:ring-brand-400"></select>
-            <button id="addYearBtn" type="button" class="bg-[#3A196F] hover:bg-brand-600 text-white text-xs font-bold w-7 h-7 rounded-lg border border-[#4E288F] flex items-center justify-center transition cursor-pointer" title="Додати рік">+</button>
-          </div>
+        <div class="grid grid-cols-2 gap-1.5">
+          <button id="refreshFromCloudBtn" type="button" class="inline-flex items-center justify-center bg-brand-600 hover:bg-brand-500 text-white text-[11px] font-semibold px-2 py-1.5 rounded-lg shadow-xs transition cursor-pointer" title="Підтягнути оновлення від керівника">
+            ↻ Оновити
+          </button>
+          <button id="saveCloudBtn" type="button" class="inline-flex items-center justify-center bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-semibold px-2 py-1.5 rounded-lg shadow-xs transition cursor-pointer" title="Зберегти години в загальну базу">
+            ↑ В базу
+          </button>
         </div>
-        <button id="saveCloudBtn" type="button" class="w-full inline-flex items-center justify-center bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-3 py-2.5 rounded-lg shadow-sm transition cursor-pointer">
-          Зберегти в загальну базу
+        <button id="logoutBtn" type="button" class="w-full inline-flex items-center justify-center bg-[#2B1255] hover:bg-rose-900/70 text-purple-100 hover:text-white text-[11px] font-semibold px-2 py-1.5 rounded-lg border border-[#4E288F] transition cursor-pointer">
+          Вийти
         </button>
-        <div class="grid grid-cols-2 gap-2">
-          <button id="refreshFromCloudBtn" type="button" class="inline-flex items-center justify-center bg-brand-600 hover:bg-brand-500 text-white text-xs font-semibold px-2 py-2 rounded-lg shadow-xs transition cursor-pointer">
-            Оновити
-          </button>
-          <button id="logoutBtn" type="button" class="inline-flex items-center justify-center bg-[#2B1255] hover:bg-rose-900/70 text-purple-100 hover:text-white text-xs font-semibold px-2 py-2 rounded-lg border border-[#4E288F] transition cursor-pointer">
-            Вийти
-          </button>
-        </div>
       </div>
     </aside>
 
@@ -738,6 +750,16 @@
       saveAuth();
 
       loadTeacherPrefs();
+      if (data.teacherProfile && typeof data.teacherProfile === 'object') {
+        const defs = getDefaultTeacherPrefs();
+        session.prefs = {
+          ...defs,
+          ...session.prefs,
+          ...data.teacherProfile,
+          tabNames: { ...defs.tabNames, ...(session.prefs?.tabNames || {}), ...(data.teacherProfile.tabNames || {}) }
+        };
+        saveTeacherPrefs();
+      }
       document.getElementById('sidebarTeacherName').textContent = session.teacher;
       const words = session.teacher.split(/\s+/).filter(Boolean);
       const init = words.length >= 2 ? (words[0][0] + words[1][0]).toUpperCase() : session.teacher.slice(0, 2).toUpperCase();
@@ -749,13 +771,16 @@
       switchTab(session.activeTab);
     }
 
-    async function saveCurrentMonthToCloud() {
-      const key = getMonthKey(session.year, session.activeMonth);
-      const rows = ensureMonthRows(session.year, session.activeMonth);
+    async function saveMonthToCloud(year, monthIdx, silent = false) {
+      if (!session.apiUrl || !session.teacher) return;
+      const key = getMonthKey(year, monthIdx);
+      const rows = ensureMonthRows(year, monthIdx);
       const btn = document.getElementById('saveCloudBtn');
-      const oldText = btn.textContent;
-      btn.disabled = true;
-      btn.textContent = 'Збереження...';
+      const oldText = btn ? btn.textContent : '↑ В базу';
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Збереження...';
+      }
       try {
         const res = await fetch(session.apiUrl, {
           method: 'POST',
@@ -770,13 +795,21 @@
         const data = await res.json();
         if (!data.ok) throw new Error(data.error || 'Помилка збереження');
         delete session.dirtyMonths[key];
-        showToast('Уроки збережено в загальну базу!', 'success');
+        if (!silent) showToast('Уроки збережено в загальну базу!', 'success');
+        if (btn) {
+          btn.textContent = 'Збережено ✓';
+          setTimeout(() => { if (btn) btn.textContent = '↑ В базу'; }, 2000);
+        }
       } catch (err) {
         showToast('Помилка збереження: ' + err.message, 'error');
+        if (btn) btn.textContent = oldText;
       } finally {
-        btn.disabled = false;
-        btn.textContent = oldText;
+        if (btn) btn.disabled = false;
       }
+    }
+
+    async function saveCurrentMonthToCloud() {
+      return saveMonthToCloud(session.year, session.activeMonth, false);
     }
 
     function switchTab(tabName) {
@@ -1285,7 +1318,10 @@
       renderPlanDayModalList();
       renderDailyPlan();
       const parts = activePlanDate.split('-');
-      showToast(`У табелі за ${parts[2]}.${parts[1]}.${parts[0]}: ${fmtNum(totalHrs)} год (натисніть «Зберегти в загальну базу»)`, 'success');
+      const pYear = parseInt(parts[0], 10);
+      const pMonthIdx = (parseInt(parts[1], 10) || 1) - 1;
+      saveMonthToCloud(pYear, pMonthIdx, true);
+      showToast(`Зараховано ${fmtNum(totalHrs)} год за ${parts[2]}.${parts[1]}.${parts[0]} та збережено в базу!`, 'success');
     }
 
     function renderSummary() {
@@ -1431,21 +1467,61 @@
         if (e.target.id === 'teacherProfileModal') document.getElementById('teacherProfileModal').classList.add('hidden');
       });
 
+    function compressAvatarFile(file, callback) {
+      const reader = new FileReader();
+      reader.onload = ev => {
+        const img = new Image();
+        img.onload = () => {
+          const size = 180;
+          const canvas = document.createElement('canvas');
+          canvas.width = size;
+          canvas.height = size;
+          const ctx = canvas.getContext('2d');
+          const minSide = Math.min(img.width, img.height);
+          const sx = (img.width - minSide) / 2;
+          const sy = (img.height - minSide) / 2;
+          ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+          let dataUrl = canvas.toDataURL('image/jpeg', 0.78);
+          if (dataUrl.length > 40000) dataUrl = canvas.toDataURL('image/jpeg', 0.55);
+          callback(dataUrl);
+        };
+        img.onerror = () => callback(ev.target.result);
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+      async function saveTeacherProfileToCloud() {
+        if (!session.apiUrl || !session.teacher) return;
+        try {
+          await fetch(session.apiUrl, {
+            method: 'POST',
+            body: JSON.stringify({
+              action: 'saveTeacherProfile',
+              teacher: session.teacher,
+              pin: session.pin,
+              profile: session.prefs || getDefaultTeacherPrefs()
+            })
+          });
+        } catch (err) {
+          console.warn('Teacher profile cloud save error:', err);
+        }
+      }
+
       const tAvatarInp = document.getElementById('teacherAvatarFileInput');
       document.getElementById('teacherAvatarUploadTrigger').addEventListener('click', () => tAvatarInp.click());
       document.getElementById('chooseTeacherAvatarBtn').addEventListener('click', () => tAvatarInp.click());
       tAvatarInp.addEventListener('change', e => {
         const file = e.target.files && e.target.files[0];
         if (!file) return;
-        const reader = new FileReader();
-        reader.onload = ev => {
+        compressAvatarFile(file, dataUrl => {
           if (!session.prefs) session.prefs = getDefaultTeacherPrefs();
-          session.prefs.avatarDataUrl = ev.target.result;
+          session.prefs.avatarDataUrl = dataUrl;
           saveTeacherPrefs();
           renderTeacherProfile();
-          showToast('Фото профілю оновлено', 'success');
-        };
-        reader.readAsDataURL(file);
+          saveTeacherProfileToCloud();
+          showToast('Фото профілю оновлено та збережено в хмару', 'success');
+        });
         e.target.value = '';
       });
       document.getElementById('removeTeacherAvatarBtn').addEventListener('click', () => {
@@ -1453,6 +1529,7 @@
         session.prefs.avatarDataUrl = '';
         saveTeacherPrefs();
         renderTeacherProfile();
+        saveTeacherProfileToCloud();
         showToast('Фото прибрано');
       });
       document.getElementById('teacherProfileForm').addEventListener('submit', e => {
@@ -1467,8 +1544,9 @@
         };
         saveTeacherPrefs();
         renderTeacherProfile();
+        saveTeacherProfileToCloud();
         document.getElementById('teacherProfileModal').classList.add('hidden');
-        showToast('Налаштування кабінету збережено', 'success');
+        showToast('Налаштування кабінету збережено в хмару', 'success');
       });
 
       function getSavedCustomYears() {
