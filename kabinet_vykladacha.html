@@ -226,19 +226,31 @@
         </div>
       </section>
 
-      <!-- TAB 2: MONTHLY LESSON PLAN -->
+      <!-- TAB 2: MONTHLY & WEEKLY LESSON PLAN -->
       <section id="tab-plan" class="tab-panel hidden space-y-3">
         <div class="bg-white rounded-xl p-3.5 shadow-xs border border-brand-200 flex flex-wrap items-center justify-between gap-2.5">
-          <div class="flex flex-wrap items-center gap-2">
+          <div id="planMonthNavWrap" class="flex flex-wrap items-center gap-2">
             <button id="prevPlanMonthBtn" type="button" class="px-2.5 py-1.5 rounded-lg border border-brand-200 text-brand-800 hover:bg-brand-50 text-xs font-semibold cursor-pointer">←</button>
             <select id="planMonthSelect" class="rounded-lg border border-brand-200 bg-white px-2.5 py-1.5 text-sm font-bold text-brand-900 focus:outline-none focus:ring-2 focus:ring-brand-600"></select>
             <button id="nextPlanMonthBtn" type="button" class="px-2.5 py-1.5 rounded-lg border border-brand-200 text-brand-800 hover:bg-brand-50 text-xs font-semibold cursor-pointer">→</button>
-            <span class="text-xs text-slate-500 ml-1">Натисніть на будь-яку дату, щоб додати або перенести урок</span>
+            <span class="text-xs text-slate-500 ml-1 hidden sm:inline">Натисніть на дату або вільне вікно, щоб запланувати урок</span>
           </div>
-          <span id="planSummaryPill" class="text-xs font-semibold text-brand-800">Заплановано за місяць: 0 ур. (0 год)</span>
+          <div id="planWeekNavWrap" class="hidden flex flex-wrap items-center gap-2">
+            <button id="prevPlanWeekBtn" type="button" class="px-2.5 py-1.5 rounded-lg border border-brand-200 text-brand-800 hover:bg-brand-50 text-xs font-semibold cursor-pointer">←</button>
+            <span id="planWeekRangeLabel" class="text-sm font-bold text-brand-900 px-1">Тиждень</span>
+            <button id="nextPlanWeekBtn" type="button" class="px-2.5 py-1.5 rounded-lg border border-brand-200 text-brand-800 hover:bg-brand-50 text-xs font-semibold cursor-pointer">→</button>
+            <button id="planWeekTodayBtn" type="button" class="px-2.5 py-1.5 rounded-lg bg-brand-100 hover:bg-brand-200 text-brand-900 text-xs font-semibold transition cursor-pointer">Сьогодні</button>
+          </div>
+          <div class="flex flex-wrap items-center gap-2.5">
+            <span id="planSummaryPill" class="text-xs font-semibold text-brand-800">Заплановано за місяць: 0 ур. (0 год)</span>
+            <div class="inline-flex rounded-lg border border-brand-200 overflow-hidden bg-brand-50 p-0.5">
+              <button id="planModeMonthBtn" type="button" class="px-2.5 py-1 text-xs font-semibold rounded-md bg-brand-600 text-white transition cursor-pointer">Місяць</button>
+              <button id="planModeWeekBtn" type="button" class="px-2.5 py-1 text-xs font-semibold rounded-md text-brand-800 hover:bg-white transition cursor-pointer">Тиждень (по годинах)</button>
+            </div>
+          </div>
         </div>
 
-        <div class="bg-white rounded-xl p-3 shadow-xs border border-brand-200">
+        <div id="planMonthViewWrap" class="bg-white rounded-xl p-3 shadow-xs border border-brand-200">
           <div class="grid grid-cols-7 gap-1.5 mb-1.5 text-center text-[11px] font-bold text-brand-900">
             <div class="py-1 bg-brand-100 rounded-md">Пн</div>
             <div class="py-1 bg-brand-100 rounded-md">Вт</div>
@@ -249,6 +261,21 @@
             <div class="py-1 bg-brand-100/70 rounded-md text-brand-700">Нд</div>
           </div>
           <div id="planCalendarGrid" class="grid grid-cols-7 gap-1.5"></div>
+        </div>
+
+        <div id="planWeekViewWrap" class="hidden bg-white rounded-xl p-3 shadow-xs border border-brand-200 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] px-1">
+            <span class="text-slate-500">Шкала <b>07:00–22:00</b> · перерва 15 хв між уроками враховується автоматично</span>
+            <div class="flex flex-wrap items-center gap-2.5 font-semibold">
+              <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-emerald-500 inline-block"></span> ✓ В табелі</span>
+              <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-brand-600 inline-block"></span> Заплановано</span>
+              <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-sky-500 inline-block"></span> Перенесений (новий)</span>
+              <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-amber-400 inline-block"></span> ⚠ Не в табелі</span>
+              <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-rose-500 inline-block"></span> Перенесено з</span>
+              <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-emerald-50 border border-dashed border-emerald-400 inline-block"></span> Вільно (+)</span>
+            </div>
+          </div>
+          <div id="planWeekGrid" class="overflow-x-auto"></div>
         </div>
       </section>
 
@@ -360,6 +387,14 @@
         <button id="closePlanModalBtn" type="button" class="text-slate-400 hover:text-slate-700 text-xl leading-none">&times;</button>
       </div>
 
+      <div class="bg-brand-50/60 rounded-xl p-2.5 border border-brand-100 space-y-1.5">
+        <div class="flex items-center justify-between text-[11px]">
+          <span class="font-bold text-brand-900">Зайнятість дня (07:00–22:00)</span>
+          <span class="text-slate-500">Натисніть на вільне вікно, щоб обрати час</span>
+        </div>
+        <div id="modalDayTimelineStrip"></div>
+      </div>
+
       <div id="planDayLessonsList" class="space-y-2"></div>
 
       <form id="planForm" class="space-y-3 pt-3 border-t border-brand-100">
@@ -457,6 +492,8 @@
       dailyPlans: {}
     };
     let activePlanDate = new Date().toISOString().slice(0, 10);
+    let planViewMode = 'month';
+    let activeWeekStartStr = '';
 
     function getPlansStorageKey() {
       const safe = (session.teacher || 'default').trim().replace(/[^a-zA-Z0-9а-яА-ЯіїєґІЇЄҐ]+/g, '_');
@@ -1074,6 +1111,24 @@
     }
 
     function renderDailyPlan() {
+      const mBtn = document.getElementById('planModeMonthBtn');
+      const wBtn = document.getElementById('planModeWeekBtn');
+      const mWrap = document.getElementById('planMonthViewWrap');
+      const wWrap = document.getElementById('planWeekViewWrap');
+      const mNav = document.getElementById('planMonthNavWrap');
+      const wNav = document.getElementById('planWeekNavWrap');
+      if (planViewMode === 'week') {
+        wBtn.className = 'px-2.5 py-1 text-xs font-semibold rounded-md bg-brand-600 text-white transition cursor-pointer';
+        mBtn.className = 'px-2.5 py-1 text-xs font-semibold rounded-md text-brand-800 hover:bg-white transition cursor-pointer';
+        wWrap.classList.remove('hidden'); mWrap.classList.add('hidden');
+        wNav.classList.remove('hidden'); mNav.classList.add('hidden');
+        renderWeeklySchedule();
+      } else {
+        mBtn.className = 'px-2.5 py-1 text-xs font-semibold rounded-md bg-brand-600 text-white transition cursor-pointer';
+        wBtn.className = 'px-2.5 py-1 text-xs font-semibold rounded-md text-brand-800 hover:bg-white transition cursor-pointer';
+        mWrap.classList.remove('hidden'); wWrap.classList.add('hidden');
+        mNav.classList.remove('hidden'); wNav.classList.add('hidden');
+      }
       const year = session.year;
       const mIdx = session.activeMonth;
       const maxD = daysInMonth(year, mIdx);
@@ -1146,6 +1201,7 @@
 
       grid.innerHTML = cellsHtml;
       document.getElementById('planSummaryPill').textContent = `Заплановано за місяць: ${totalLessons} ур. (${fmtNum(totalHours)} год)`;
+
     }
 
     function resetPlanFormState() {
@@ -1168,7 +1224,313 @@
       updatePlanEndTimePreviews();
     }
 
+    function computeDayFreeWindows(dateStr) {
+      const DAY_START = 7 * 60;
+      const DAY_END = 22 * 60;
+      const BUFFER_MINS = 15;
+      const items = ensureDayPlan(dateStr)
+        .filter(it => !it.rescheduledTo)
+        .map(it => {
+          const st = timeToMinutes(it.time);
+          const dur = Math.round((parseFloat(it.hours) || 0) * 60);
+          return { st, en: st !== null ? st + dur : null };
+        })
+        .filter(x => x.st !== null && x.en !== null)
+        .sort((a, b) => a.st - b.st);
+
+      const busyMerged = [];
+      items.forEach(it => {
+        const bStart = Math.max(DAY_START, it.st - BUFFER_MINS);
+        const bEnd = Math.min(DAY_END, it.en + BUFFER_MINS);
+        if (!busyMerged.length || bStart > busyMerged[busyMerged.length - 1][1]) {
+          busyMerged.push([bStart, bEnd]);
+        } else {
+          busyMerged[busyMerged.length - 1][1] = Math.max(busyMerged[busyMerged.length - 1][1], bEnd);
+        }
+      });
+
+      const freeWindows = [];
+      let cursor = DAY_START;
+      busyMerged.forEach(([bs, be]) => {
+        if (bs - cursor >= 30) freeWindows.push([cursor, bs]);
+        cursor = Math.max(cursor, be);
+      });
+      if (DAY_END - cursor >= 30) freeWindows.push([cursor, DAY_END]);
+      return freeWindows;
+    }
+
+    function renderModalFreeWindows(containerId, dateStr) {
+      const el = document.getElementById(containerId);
+      if (!el || !dateStr) return;
+      const freeWindows = computeDayFreeWindows(dateStr);
+      const pills = freeWindows.length
+        ? freeWindows.map(([fs, fe]) => {
+            const sStr = minutesToTime(fs);
+            const eStr = minutesToTime(fe);
+            return `<button type="button" data-pick-hour="${sStr}" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 text-[11px] font-semibold tabular-nums transition cursor-pointer" title="Натисніть, щоб поставити початок на ${sStr}">+ Вільно ${sStr}–${eStr}</button>`;
+          }).join('')
+        : '<span class="text-[11px] text-rose-600 font-medium">Вільних вікон (≥30 хв) немає</span>';
+      el.innerHTML = `<div class="flex flex-wrap gap-1.5">${pills}</div>`;
+      el.querySelectorAll('[data-pick-hour]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.getElementById('planTimeInput').value = btn.dataset.pickHour;
+          updatePlanEndTimePreviews();
+          checkAndDisplayPlanConflict();
+        });
+      });
+    }
+
+    function getMondayStr(dateStr) {
+      const [y, m, d] = dateStr.split('-').map(Number);
+      const dt = new Date(y, m - 1, d);
+      const day = (dt.getDay() + 6) % 7;
+      dt.setDate(dt.getDate() - day);
+      return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+    }
+
+    function addDaysToDateStr(dateStr, offset) {
+      const [y, m, d] = dateStr.split('-').map(Number);
+      const dt = new Date(y, m - 1, d + offset);
+      return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+    }
+
+    function renderWeeklySchedule() {
+      const gridEl = document.getElementById('planWeekGrid');
+      if (!gridEl) return;
+      if (!activeWeekStartStr) activeWeekStartStr = getMondayStr(getTodayLocalStr());
+
+      const DAY_START = 7 * 60;
+      const DAY_END = 22 * 60;
+      const PX_PER_HOUR = 36;
+      const PX_PER_MIN = PX_PER_HOUR / 60;
+      const TOTAL_HEIGHT = (DAY_END - DAY_START) * PX_PER_MIN;
+      const todayStr = getTodayLocalStr();
+      const dayLabels = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд'];
+
+      const weekDates = [];
+      for (let i = 0; i < 7; i++) weekDates.push(addDaysToDateStr(activeWeekStartStr, i));
+
+      const [sy, sm, sd] = weekDates[0].split('-').map(Number);
+      const [ey, em, ed] = weekDates[6].split('-').map(Number);
+      const sMon = MONTHS[sm - 1]?.short || sm;
+      const eMon = MONTHS[em - 1]?.short || em;
+      document.getElementById('planWeekRangeLabel').textContent =
+        sm === em ? `${sd}–${ed} ${eMon} ${ey}` : `${sd} ${sMon} – ${ed} ${eMon} ${ey}`;
+
+      let headersHtml = `<div class="bg-[#1E0B3B] text-purple-200 px-2 py-2 text-center text-[11px] font-bold">Час</div>`;
+      weekDates.forEach((ds, idx) => {
+        const [, mm, dd] = ds.split('-');
+        const isToday = ds === todayStr;
+        headersHtml += `
+          <button type="button" data-week-open-date="${escapeHtml(ds)}" class="${isToday ? 'bg-brand-600 hover:bg-brand-500' : 'bg-[#2B1255] hover:bg-[#3A196F]'} text-white px-1.5 py-1.5 text-center border-l border-[#4E288F] transition cursor-pointer" title="Відкрити день ${dd}.${mm}">
+            <div class="text-[11px] font-bold">${dayLabels[idx]}${isToday ? ' (Сьогодні)' : ''}</div>
+            <div class="text-[10px] text-purple-200/85 font-medium">${dd}.${mm}</div>
+          </button>
+        `;
+      });
+
+      let timeTicksHtml = '';
+      let gridLinesHtml = '';
+      for (let h = 7; h < 22; h++) {
+        const topPx = (h * 60 - DAY_START) * PX_PER_MIN;
+        timeTicksHtml += `<div class="absolute left-0 right-0 border-t border-slate-200 text-[10px] font-semibold text-slate-500 text-right pr-1.5 pt-0.5 tabular-nums" style="top:${topPx}px;height:${PX_PER_HOUR}px">${String(h).padStart(2, '0')}:00</div>`;
+        gridLinesHtml += `<div class="absolute left-0 right-0 border-t border-slate-100 pointer-events-none" style="top:${topPx}px;height:${PX_PER_HOUR}px"></div>`;
+      }
+
+      let dayColsHtml = '';
+      weekDates.forEach((ds, idx) => {
+        const isToday = ds === todayStr;
+        const isWknd = idx >= 5;
+        const colBg = isToday ? 'bg-brand-50/45' : (isWknd ? 'bg-slate-50/60' : 'bg-white');
+        const dayItems = ensureDayPlan(ds).slice().sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+
+        let lessonsHtml = '';
+        dayItems.forEach(it => {
+          const st = timeToMinutes(it.time);
+          if (st === null) return;
+          const dur = Math.round((parseFloat(it.hours) || 0) * 60);
+          const en = st + dur;
+          const visStart = Math.max(DAY_START, st);
+          const visEnd = Math.min(DAY_END, en);
+          if (visEnd <= visStart) return;
+
+          const topPx = (visStart - DAY_START) * PX_PER_MIN;
+          const heightPx = Math.max(24, (visEnd - visStart) * PX_PER_MIN - 2);
+          const endStr = calcEndTime(it.time, it.hours);
+
+          const isReschedOut = Boolean(it.rescheduledTo);
+          const isReschedIn = Boolean(it.rescheduledFrom);
+          const isOverdue = !isReschedOut && !it.done && ds < todayStr;
+          const canDrag = !isReschedOut && !it.done;
+
+          let cardCls = 'bg-brand-50 border-brand-200 border-l-brand-600 text-brand-950';
+          let subLine = `${fmtNum(parseFloat(it.hours) || 0)} год${it.topic ? ' · ' + escapeHtml(it.topic) : ''}`;
+          if (isReschedOut) {
+            cardCls = 'bg-rose-50 border-rose-200 border-l-rose-500 text-rose-900 opacity-90';
+            const [, tm, td] = String(it.rescheduledTo).split('-');
+            subLine = `Перенес. → ${td && tm ? td + '.' + tm : escapeHtml(it.rescheduledTo)}`;
+          } else if (it.done) {
+            cardCls = 'bg-emerald-50 border-emerald-200 border-l-emerald-600 text-emerald-950';
+            subLine = `✓ В табелі · ${fmtNum(parseFloat(it.hours) || 0)} год`;
+          } else if (isOverdue) {
+            cardCls = 'bg-amber-50 border-amber-300 border-l-amber-500 text-amber-950';
+            subLine = `⚠ Не в табелі`;
+          } else if (isReschedIn) {
+            cardCls = 'bg-sky-50 border-sky-300 border-l-sky-600 text-sky-950 ring-1 ring-sky-200';
+            const [, fm, fd] = String(it.rescheduledFrom).split('-');
+            subLine = `Перенесено з ${fd && fm ? fd + '.' + fm : escapeHtml(it.rescheduledFrom)}`;
+          }
+
+          const titleAttr = `${it.time}–${endStr} · ${it.studentName || 'Учень'} (${subLine.replace(/<[^>]+>/g, '')})${canDrag ? ' · Перетягніть на інший день або час' : ''}`;
+          lessonsHtml += `
+            <button type="button" data-week-open-date="${escapeHtml(ds)}" ${canDrag ? `draggable="true" data-drag-date="${escapeHtml(ds)}" data-drag-id="${escapeHtml(it.id)}"` : ''} class="absolute left-1 right-1 rounded-md border border-l-[3px] px-1.5 py-0.5 text-left overflow-hidden shadow-2xs hover:brightness-95 transition ${canDrag ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'} z-10 ${cardCls}" style="top:${topPx}px;height:${heightPx}px" title="${escapeHtml(titleAttr)}">
+              <div class="text-[9.5px] font-extrabold leading-tight tabular-nums truncate">${escapeHtml(it.time || '')}–${escapeHtml(endStr)}</div>
+              <div class="text-[10px] font-bold leading-tight truncate">${escapeHtml(it.studentName || 'Учень')}</div>
+              ${heightPx >= 36 ? `<div class="text-[9px] leading-tight truncate opacity-85">${subLine}</div>` : ''}
+            </button>
+          `;
+        });
+
+        const freeWindows = computeDayFreeWindows(ds);
+        let freeBlocksHtml = '';
+        freeWindows.forEach(([fs, fe]) => {
+          const topPx = (fs - DAY_START) * PX_PER_MIN + 2;
+          const heightPx = (fe - fs) * PX_PER_MIN - 4;
+          if (heightPx < 22) return;
+          const sStr = minutesToTime(fs);
+          const eStr = minutesToTime(fe);
+          freeBlocksHtml += `
+            <button type="button" data-week-free-date="${escapeHtml(ds)}" data-free-start="${fs}" data-free-end="${fe}" class="group absolute left-1 right-1 rounded-md border border-dashed border-emerald-300/90 bg-emerald-50/40 hover:bg-emerald-100/80 hover:border-emerald-500 text-emerald-800 px-1.5 flex items-center justify-center gap-1 transition cursor-pointer" style="top:${topPx}px;height:${heightPx}px" title="Вільно ${sStr}–${eStr} (з перервою 15 хв) — натисніть у потрібному місці, щоб призначити урок">
+              <span class="text-[9.5px] font-semibold truncate opacity-75 group-hover:opacity-100">+ Вільно ${sStr}–${eStr}</span>
+            </button>
+          `;
+        });
+
+        dayColsHtml += `
+          <div data-week-day-col="${escapeHtml(ds)}" class="relative border-l border-slate-200 ${colBg} transition-colors" style="height:${TOTAL_HEIGHT}px">
+            ${gridLinesHtml}
+            ${freeBlocksHtml}
+            ${lessonsHtml}
+          </div>
+        `;
+      });
+
+      gridEl.innerHTML = `
+        <div class="min-w-[780px] grid border border-brand-200 rounded-xl overflow-hidden" style="grid-template-columns: 52px repeat(7, minmax(0, 1fr));">
+          ${headersHtml}
+          <div class="relative bg-slate-50 border-r border-slate-200" style="height:${TOTAL_HEIGHT}px">${timeTicksHtml}</div>
+          ${dayColsHtml}
+        </div>
+      `;
+
+      gridEl.querySelectorAll('[data-week-open-date]').forEach(btn => {
+        btn.addEventListener('click', () => openPlanModal(btn.dataset.weekOpenDate));
+      });
+
+      // Click anywhere inside a free window -> compute exact clicked 15-min slot within [freeStart, freeEnd - 30]
+      gridEl.querySelectorAll('[data-week-free-date]').forEach(btn => {
+        btn.addEventListener('click', e => {
+          const ds = btn.dataset.weekFreeDate;
+          const fs = parseInt(btn.dataset.freeStart, 10);
+          const fe = parseInt(btn.dataset.freeEnd, 10);
+          const col = btn.closest('[data-week-day-col]');
+          let pickedMins = fs;
+          if (col) {
+            const rect = col.getBoundingClientRect();
+            const relY = Math.max(0, Math.min(rect.height, e.clientY - rect.top));
+            const rawMins = DAY_START + (relY / PX_PER_MIN);
+            const snapped = Math.round(rawMins / 15) * 15;
+            pickedMins = Math.max(fs, Math.min(fe - 30, snapped));
+          }
+          openPlanModal(ds);
+          document.getElementById('planTimeInput').value = minutesToTime(pickedMins);
+          updatePlanEndTimePreviews();
+          checkAndDisplayPlanConflict();
+        });
+      });
+
+      // Drag & Drop lessons between days & times of the week
+      let dragInfo = null;
+      gridEl.querySelectorAll('[data-drag-id]').forEach(card => {
+        card.addEventListener('dragstart', e => {
+          dragInfo = { date: card.dataset.dragDate, id: card.dataset.dragId };
+          card.classList.add('opacity-50');
+          if (e.dataTransfer) {
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/plain', card.dataset.dragId);
+          }
+        });
+        card.addEventListener('dragend', () => {
+          card.classList.remove('opacity-50');
+          gridEl.querySelectorAll('[data-week-day-col]').forEach(c => c.classList.remove('ring-2', 'ring-brand-500', 'ring-inset'));
+        });
+      });
+
+      gridEl.querySelectorAll('[data-week-day-col]').forEach(col => {
+        col.addEventListener('dragover', e => {
+          if (!dragInfo) return;
+          e.preventDefault();
+          col.classList.add('ring-2', 'ring-brand-500', 'ring-inset');
+        });
+        col.addEventListener('dragleave', () => {
+          col.classList.remove('ring-2', 'ring-brand-500', 'ring-inset');
+        });
+        col.addEventListener('drop', e => {
+          e.preventDefault();
+          col.classList.remove('ring-2', 'ring-brand-500', 'ring-inset');
+          if (!dragInfo) return;
+          const targetDate = col.dataset.weekDayCol;
+          const srcList = ensureDayPlan(dragInfo.date);
+          const idx = srcList.findIndex(it => it.id === dragInfo.id);
+          if (idx === -1) return;
+          const origItem = srcList[idx];
+
+          const rect = col.getBoundingClientRect();
+          const relY = Math.max(0, Math.min(rect.height, e.clientY - rect.top));
+          const rawMins = DAY_START + (relY / PX_PER_MIN);
+          const snapped = Math.max(DAY_START, Math.min(DAY_END - 30, Math.round(rawMins / 15) * 15));
+          const targetTime = minutesToTime(snapped);
+
+          const conflict = findLessonConflict(
+            targetDate,
+            targetTime,
+            origItem.hours,
+            targetDate === dragInfo.date ? origItem.id : null
+          );
+          if (conflict) {
+            showToast(conflict.message, 'error');
+            dragInfo = null;
+            return;
+          }
+
+          if (targetDate === dragInfo.date) {
+            srcList[idx] = { ...origItem, time: targetTime };
+            showToast(`Час уроку змінено на ${targetTime}`, 'success');
+          } else {
+            srcList[idx] = { ...origItem, done: false, rescheduledTo: targetDate };
+            const targetList = ensureDayPlan(targetDate);
+            targetList.push({
+              id: uid('plan'),
+              done: false,
+              rescheduledFrom: dragInfo.date,
+              studentId: origItem.studentId,
+              studentName: origItem.studentName,
+              subject: origItem.subject,
+              topic: origItem.topic,
+              time: targetTime,
+              hours: origItem.hours
+            });
+            showToast(`Урок перенесено на ${targetDate} (${targetTime})`, 'success');
+          }
+          dragInfo = null;
+          saveTeacherPlans();
+          renderDailyPlan();
+        });
+      });
+    }
+
     function renderPlanDayModalList() {
+      renderModalFreeWindows('modalDayTimelineStrip', activePlanDate);
       const items = ensureDayPlan(activePlanDate).slice().sort((a, b) => (a.time || '').localeCompare(b.time || ''));
       const container = document.getElementById('planDayLessonsList');
       if (items.length === 0) {
@@ -1187,6 +1549,7 @@
               <span class="text-xs font-semibold ${isResched ? 'text-rose-800' : 'text-brand-800'}">${escapeHtml(it.studentName || '')}</span>
               <span class="text-[11px] text-slate-500">(${fmtNum(parseFloat(it.hours) || 0)} год)</span>
               ${isResched ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 border border-rose-300 font-semibold">Перенесено на ${escapeHtml(it.rescheduledTo)}</span>` : ''}
+              ${!isResched && it.rescheduledFrom ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-sky-100 text-sky-800 border border-sky-300 font-semibold">Перенесено з ${escapeHtml(it.rescheduledFrom)}</span>` : ''}
               ${isOverdue ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300 font-semibold">⚠ Не в табелі</span>` : ''}
             </div>
             ${it.topic ? `<div class="text-[11px] text-slate-600 mt-0.5">${escapeHtml(it.topic)}</div>` : ''}
@@ -1695,6 +2058,27 @@
         session.activeMonth = (session.activeMonth + 11) % 12;
         renderDailyPlan();
       });
+      document.getElementById('planModeMonthBtn').addEventListener('click', () => {
+        planViewMode = 'month';
+        renderDailyPlan();
+      });
+      document.getElementById('planModeWeekBtn').addEventListener('click', () => {
+        planViewMode = 'week';
+        if (!activeWeekStartStr) activeWeekStartStr = getMondayStr(getTodayLocalStr());
+        renderDailyPlan();
+      });
+      document.getElementById('prevPlanWeekBtn').addEventListener('click', () => {
+        activeWeekStartStr = addDaysToDateStr(activeWeekStartStr || getMondayStr(getTodayLocalStr()), -7);
+        renderWeeklySchedule();
+      });
+      document.getElementById('nextPlanWeekBtn').addEventListener('click', () => {
+        activeWeekStartStr = addDaysToDateStr(activeWeekStartStr || getMondayStr(getTodayLocalStr()), 7);
+        renderWeeklySchedule();
+      });
+      document.getElementById('planWeekTodayBtn').addEventListener('click', () => {
+        activeWeekStartStr = getMondayStr(getTodayLocalStr());
+        renderWeeklySchedule();
+      });
       document.getElementById('nextPlanMonthBtn').addEventListener('click', () => {
         session.activeMonth = (session.activeMonth + 1) % 12;
         renderDailyPlan();
@@ -1798,6 +2182,7 @@
           targetList.push({
             id: uid('plan'),
             done: false,
+            rescheduledFrom: activePlanDate,
             studentId: basePayload.studentId,
             studentName: basePayload.studentName,
             subject: basePayload.subject,
