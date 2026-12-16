@@ -367,6 +367,7 @@
             <option value="done">Проведено (в табелі)</option>
             <option value="rescheduled">Перенесено</option>
           </select>
+          <button id="refreshPlansBtn" type="button" class="px-2.5 py-1.5 rounded-lg bg-brand-100 hover:bg-brand-200 text-brand-900 text-xs font-semibold transition cursor-pointer" title="Підтягнути актуальні плани викладачів із хмари">↻ Оновити</button>
           <div class="inline-flex rounded-lg border border-brand-200 overflow-hidden bg-brand-50 p-0.5">
             <button id="plansViewCalBtn" type="button" class="px-2.5 py-1 text-xs font-semibold rounded-md bg-brand-600 text-white transition cursor-pointer">Календар</button>
             <button id="plansViewListBtn" type="button" class="px-2.5 py-1 text-xs font-semibold rounded-md text-brand-800 hover:bg-white transition cursor-pointer">Список</button>
@@ -915,7 +916,7 @@
       if (tabName === 'summary') renderSummary();
       if (tabName === 'timesheet') renderTimesheet();
       if (tabName === 'students') renderStudents();
-      if (tabName === 'plans') renderManagerPlans();
+      if (tabName === 'plans') { renderManagerPlans(); pullPlansFromCloud(true); }
     }
 
     // --- SUMMARY RENDER ---
@@ -1588,6 +1589,31 @@
 
     function closeCloudModal() {
       document.getElementById('cloudModal').classList.add('hidden');
+    }
+
+    async function pullPlansFromCloud(silent = true) {
+      const apiUrl = (state.cloudSync && state.cloudSync.apiUrl || '').trim();
+      if (!apiUrl) {
+        if (!silent) showToast('Спочатку підключіть хмарну базу', 'error');
+        return;
+      }
+      const btn = document.getElementById('refreshPlansBtn');
+      if (btn && !silent) btn.disabled = true;
+      try {
+        const res = await fetch(`${apiUrl}?action=getManagerData`);
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || 'Помилка завантаження планів');
+        if (data.plans && typeof data.plans === 'object') {
+          state.teacherPlans = data.plans;
+          saveState(true);
+          if (state.activeTab === 'plans') renderManagerPlans();
+        }
+        if (!silent) showToast('Плани викладачів оновлено з хмари!', 'success');
+      } catch (err) {
+        if (!silent) showToast('Не вдалося оновити плани: ' + err.message, 'error');
+      } finally {
+        if (btn) btn.disabled = false;
+      }
     }
 
     async function pullFromCloud(silent = false) {
@@ -2426,6 +2452,7 @@
         saveState();
         renderManagerPlans();
       });
+      document.getElementById('refreshPlansBtn').addEventListener('click', () => pullPlansFromCloud(false));
       document.getElementById('plansTeacherFilter').addEventListener('change', renderManagerPlans);
       document.getElementById('plansStatusFilter').addEventListener('change', renderManagerPlans);
       document.getElementById('plansViewCalBtn').addEventListener('click', () => {

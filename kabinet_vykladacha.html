@@ -474,10 +474,10 @@
 
     let plansSyncTimer = null;
 
-    async function syncTeacherPlansToCloud() {
+    async function syncTeacherPlansToCloud(showError = false) {
       if (!session.apiUrl || !session.teacher) return;
       try {
-        await fetch(session.apiUrl, {
+        const res = await fetch(session.apiUrl, {
           method: 'POST',
           body: JSON.stringify({
             action: 'saveTeacherPlans',
@@ -486,7 +486,12 @@
             plans: session.dailyPlans || {}
           })
         });
-      } catch (e) {}
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || 'Помилка збереження плану');
+      } catch (e) {
+        console.warn('Plans cloud sync error:', e);
+        if (showError) showToast('Не вдалося зберегти план у хмару: ' + e.message, 'error');
+      }
     }
 
     function saveTeacherPlans(skipCloudSync = false) {
@@ -794,6 +799,7 @@
         });
         const data = await res.json();
         if (!data.ok) throw new Error(data.error || 'Помилка збереження');
+        await syncTeacherPlansToCloud(true);
         delete session.dirtyMonths[key];
         if (!silent) showToast('Уроки збережено в загальну базу!', 'success');
         if (btn) {
