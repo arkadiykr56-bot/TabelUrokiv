@@ -1561,7 +1561,7 @@
       const sel = document.getElementById('planStudentSelect');
       const active = session.students.filter(s => s.status === 'Активний');
       sel.innerHTML = active.length
-        ? active.map(s => `<option value="${s.id}">${escapeHtml(s.name)} (${escapeHtml(s.subject)})</option>`).join('')
+        ? active.map(s => `<option value="${s.id}">${escapeHtml(s.name)}${s.grade ? ' — ' + escapeHtml(s.grade) : ''} (${escapeHtml(s.subject)})</option>`).join('')
         : '<option value="">— Немає активних учнів —</option>';
 
       resetPlanFormState();
