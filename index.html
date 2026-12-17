@@ -552,7 +552,7 @@
 
   <!-- Student Modal -->
   <div id="studentModal" class="fixed inset-0 z-50 hidden bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-5 space-y-4 border border-brand-200">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-5 space-y-4 border border-brand-200 max-h-[90vh] overflow-y-auto">
       <div class="flex items-center justify-between">
         <h3 id="studentModalTitle" class="text-base font-bold text-brand-900">Додати учня</h3>
         <button id="closeStudentModalBtn" type="button" class="text-slate-400 hover:text-slate-700 text-xl leading-none">&times;</button>
@@ -1631,7 +1631,7 @@
         return;
       }
       try {
-        const res = await fetch(`${apiUrl}?action=getManagerData`);
+        const res = await fetch(`${apiUrl}?action=getManagerData&t=${Date.now()}`, { cache: 'no-store' });
         const data = await res.json();
         if (!data.ok) throw new Error(data.error || 'Помилка завантаження планів');
         if (data.plans && typeof data.plans === 'object') {
@@ -1657,17 +1657,17 @@
       const btn = document.getElementById('pullCloudBtn');
       if (btn) btn.disabled = true;
       try {
-        const res = await fetch(`${apiUrl}?action=getManagerData`);
+        const res = await fetch(`${apiUrl}?action=getManagerData&t=${Date.now()}`, { cache: 'no-store' });
         const data = await res.json();
         if (!data.ok) throw new Error(data.error || 'Помилка завантаження');
-        if (Array.isArray(data.students) && data.students.length > 0) {
+        if (Array.isArray(data.students)) {
           state.students = data.students;
         }
         if (data.timesheets && typeof data.timesheets === 'object') {
           state.timesheets = data.timesheets;
         }
         if (data.teacherPins && typeof data.teacherPins === 'object') {
-          state.teacherPins = { ...(state.teacherPins || {}), ...data.teacherPins };
+          state.teacherPins = { ...data.teacherPins };
         }
         if (data.plans && typeof data.plans === 'object') {
           state.teacherPlans = data.plans;
@@ -2632,7 +2632,7 @@
           return;
         }
         try {
-          const res = await fetch(`${url}?action=ping`);
+          const res = await fetch(`${url}?action=ping&t=${Date.now()}`, { cache: 'no-store' });
           const data = await res.json();
           if (data.ok) showToast(data.message || 'Зв’язок працює!', 'success');
           else showToast(data.error || 'Помилка відповіді', 'error');

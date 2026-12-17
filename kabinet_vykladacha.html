@@ -737,8 +737,8 @@
     }
 
     async function loadTeacherWorkspace(apiUrl, teacher, pin) {
-      const url = `${apiUrl}?action=getTeacherData&teacher=${encodeURIComponent(teacher)}&pin=${encodeURIComponent(pin)}`;
-      const res = await fetch(url);
+      const url = `${apiUrl}?action=getTeacherData&teacher=${encodeURIComponent(teacher)}&pin=${encodeURIComponent(pin)}&t=${Date.now()}`;
+      const res = await fetch(url, { cache: 'no-store' });
       const data = await res.json();
       if (!data.ok) {
         throw new Error(data.error || 'Помилка авторизації');
@@ -747,11 +747,9 @@
       session.teacher = data.teacher;
       session.pin = pin;
       loadTeacherPlans();
-      if (data.plans && typeof data.plans === 'object' && Object.keys(data.plans).length > 0) {
+      if (data.plans && typeof data.plans === 'object') {
         session.dailyPlans = data.plans;
         saveTeacherPlans(true);
-      } else if (session.dailyPlans && Object.keys(session.dailyPlans).length > 0) {
-        syncTeacherPlansToCloud();
       }
       session.students = data.students || [];
       session.timesheets = data.timesheets || {};
